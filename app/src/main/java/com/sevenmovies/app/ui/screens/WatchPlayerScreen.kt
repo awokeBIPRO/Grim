@@ -563,7 +563,7 @@ fun WatchPlayerScreen(
                                     ViewGroup.LayoutParams.MATCH_PARENT
                                 )
                                 setBackgroundColor(AndroidColor.BLACK)
-                                settings.apply {
+                                this.settings.apply {
                                     javaScriptEnabled = true
                                     domStorageEnabled = true
                                     mediaPlaybackRequiresUserGesture = false

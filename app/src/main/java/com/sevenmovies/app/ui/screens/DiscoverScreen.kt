@@ -1,0 +1,396 @@
+package com.sevenmovies.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sevenmovies.app.data.DiscoverFilters
+import com.sevenmovies.app.data.MediaItem
+import com.sevenmovies.app.ui.components.MediaPosterCard
+import com.sevenmovies.app.ui.theme.DmMonoFont
+import com.sevenmovies.app.ui.theme.ManropeFont
+import com.sevenmovies.app.ui.theme.SevenColors
+import com.sevenmovies.app.ui.theme.SpaceGroteskFont
+
+private val movieGenres = listOf("All", "Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller")
+private val tvGenres = listOf("All", "Action & Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Mystery", "Sci-Fi & Fantasy")
+private val yearOptions = listOf("Any year", "2026", "2025", "2024", "2020s", "2010s", "2000s", "1990s", "1980s", "Before 1980")
+private val ratingOptions = listOf("Any rating", "5+", "6+", "7+", "8+")
+private val languageOptions = listOf("Any language", "English", "Korean", "Japanese", "Spanish", "French", "Hindi", "German", "Italian")
+private val movieLengthOptions = listOf("Any length", "Under 90 min", "90 min – 2 hrs", "Over 2 hrs")
+private val tvLengthOptions = listOf("Any length", "<30 min", "30–60 min", "Hour-long")
+private val serviceOptions = listOf("Any service", "Netflix", "Prime Video", "Disney+", "HBO Max", "Apple TV+", "Hulu", "Paramount+", "Peacock", "Crunchyroll")
+private val sortOptions = listOf("Most popular", "Highest rated", "Newest", "Oldest", "Hidden gems")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DiscoverScreen(
+    filters: DiscoverFilters,
+    items: List<MediaItem>,
+    watchlistKeys: Set<String>,
+    onUpdateFilters: ((DiscoverFilters) -> DiscoverFilters) -> Unit,
+    onResetFilters: () -> Unit,
+    onItemClick: (MediaItem) -> Unit,
+    onWatchlistClick: (MediaItem) -> Unit
+) {
+    var activeFilterSheet by remember { mutableStateOf<String?>(null) }
+
+    val hasActiveFilters = filters.genre != "All" ||
+        filters.year != "Any year" ||
+        filters.rating != "Any rating" ||
+        filters.language != "Any language" ||
+        filters.length != "Any length" ||
+        filters.service != "Any service" ||
+        filters.sort != "Most popular"
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SevenColors.Bg)
+    ) {
+        // Ambient top glow (.page-glow)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0x33273B4F), Color.Transparent)
+                    )
+                )
+        )
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 76.dp, bottom = 120.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(span = { GridItemSpan(3) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // Header + Segmented Movies / TV shows toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Discover",
+                            fontFamily = SpaceGroteskFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 28.sp,
+                            letterSpacing = (-1.0).sp,
+                            color = SevenColors.Paper
+                        )
+
+                        // Segmented control
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(SevenColors.Surface2)
+                                .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
+                                .padding(3.dp)
+                        ) {
+                            listOf("movie" to "Movies", "tv" to "TV shows").forEach { (type, label) ->
+                                val selected = filters.mediaType == type
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (selected) SevenColors.Paper else Color.Transparent)
+                                        .clickable {
+                                            onUpdateFilters {
+                                                it.copy(mediaType = type, genre = "All", length = "Any length")
+                                            }
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontFamily = ManropeFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
+                                        color = if (selected) SevenColors.OnPaper else SevenColors.Ink2
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Horizontal filter pill row (.dz-filters)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterPill(
+                            label = if (filters.genre == "All") "Genre" else filters.genre,
+                            active = filters.genre != "All",
+                            onClick = { activeFilterSheet = "Genre" }
+                        )
+                        FilterPill(
+                            label = if (filters.year == "Any year") "Year" else filters.year,
+                            active = filters.year != "Any year",
+                            onClick = { activeFilterSheet = "Year" }
+                        )
+                        FilterPill(
+                            label = if (filters.rating == "Any rating") "Rating" else "★ ${filters.rating}",
+                            active = filters.rating != "Any rating",
+                            onClick = { activeFilterSheet = "Rating" }
+                        )
+                        FilterPill(
+                            label = if (filters.language == "Any language") "Language" else filters.language,
+                            active = filters.language != "Any language",
+                            onClick = { activeFilterSheet = "Language" }
+                        )
+                        FilterPill(
+                            label = if (filters.length == "Any length") "Length" else filters.length,
+                            active = filters.length != "Any length",
+                            onClick = { activeFilterSheet = "Length" }
+                        )
+                        FilterPill(
+                            label = if (filters.service == "Any service") "Service" else filters.service,
+                            active = filters.service != "Any service",
+                            onClick = { activeFilterSheet = "Service" }
+                        )
+                        FilterPill(
+                            label = "Sort: ${filters.sort}",
+                            active = filters.sort != "Most popular",
+                            onClick = { activeFilterSheet = "Sort" }
+                        )
+                    }
+
+                    // Action bar (.dz-bar): title count + Reset + Pick one for me
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "${items.size} titles",
+                                fontFamily = DmMonoFont,
+                                fontSize = 11.5.sp,
+                                color = SevenColors.Muted
+                            )
+                            if (hasActiveFilters) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.clickable(onClick = onResetFilters)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.RestartAlt,
+                                        contentDescription = "Reset",
+                                        tint = SevenColors.Paper,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Reset",
+                                        fontFamily = ManropeFont,
+                                        fontSize = 12.sp,
+                                        color = SevenColors.Paper
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(SevenColors.SecondaryBtnBg)
+                                .border(1.dp, SevenColors.SecondaryBtnBorder, RoundedCornerShape(999.dp))
+                                .clickable {
+                                    items.randomOrNull()?.let(onItemClick)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Casino,
+                                contentDescription = null,
+                                tint = SevenColors.Paper,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Pick one for me",
+                                fontFamily = ManropeFont,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                color = SevenColors.Paper
+                            )
+                        }
+                    }
+                }
+            }
+
+            items(items, key = { "disc_${it.key}" }) { item ->
+                MediaPosterCard(
+                    item = item,
+                    isSaved = item.key in watchlistKeys,
+                    onClick = { onItemClick(item) },
+                    onWatchlistClick = { onWatchlistClick(item) }
+                )
+            }
+        }
+    }
+
+    // Bottom sheet for active filter popover (.dz-pop)
+    if (activeFilterSheet != null) {
+        val kind = activeFilterSheet!!
+        val options = when (kind) {
+            "Genre" -> if (filters.mediaType == "tv") tvGenres else movieGenres
+            "Year" -> yearOptions
+            "Rating" -> ratingOptions
+            "Language" -> languageOptions
+            "Length" -> if (filters.mediaType == "tv") tvLengthOptions else movieLengthOptions
+            "Service" -> serviceOptions
+            else -> sortOptions
+        }
+        val selectedValue = when (kind) {
+            "Genre" -> filters.genre
+            "Year" -> filters.year
+            "Rating" -> filters.rating
+            "Language" -> filters.language
+            "Length" -> filters.length
+            "Service" -> filters.service
+            else -> filters.sort
+        }
+
+        ModalBottomSheet(
+            onDismissRequest = { activeFilterSheet = null },
+            containerColor = SevenColors.PopoverBg,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = SevenColors.HairlineStrong) }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = kind.uppercase(),
+                    fontFamily = DmMonoFont,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.6.sp,
+                    color = SevenColors.Muted
+                )
+
+                // Multi-column chip flow
+                val chunked = options.chunked(2)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    chunked.forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            row.forEach { opt ->
+                                val isSel = opt == selectedValue
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isSel) SevenColors.Paper else SevenColors.Surface2)
+                                        .border(
+                                            1.dp,
+                                            if (isSel) SevenColors.Paper else SevenColors.Hairline,
+                                            RoundedCornerShape(10.dp)
+                                        )
+                                        .clickable {
+                                            onUpdateFilters { f ->
+                                                when (kind) {
+                                                    "Genre" -> f.copy(genre = opt)
+                                                    "Year" -> f.copy(year = opt)
+                                                    "Rating" -> f.copy(rating = opt)
+                                                    "Language" -> f.copy(language = opt)
+                                                    "Length" -> f.copy(length = opt)
+                                                    "Service" -> f.copy(service = opt)
+                                                    else -> f.copy(sort = opt)
+                                                }
+                                            }
+                                            activeFilterSheet = null
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 11.dp)
+                                ) {
+                                    Text(
+                                        text = opt,
+                                        fontFamily = ManropeFont,
+                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
+                                        fontSize = 13.sp,
+                                        color = if (isSel) SevenColors.OnPaper else SevenColors.Paper,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterPill(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (active) SevenColors.Paper else SevenColors.Surface2)
+            .border(
+                1.dp,
+                if (active) SevenColors.Paper else SevenColors.Hairline,
+                RoundedCornerShape(999.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            fontFamily = ManropeFont,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 12.5.sp,
+            color = if (active) SevenColors.OnPaper else SevenColors.Paper
+        )
+        Icon(
+            imageVector = Icons.Rounded.KeyboardArrowDown,
+            contentDescription = null,
+            tint = if (active) SevenColors.OnPaper else SevenColors.Muted,
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}

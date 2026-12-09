@@ -1,6 +1,7 @@
 package com.sevenmovies.app
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -54,6 +55,15 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
         if (msg != null) {
             snackbarHostState.showSnackbar(msg)
             viewModel.clearToast()
+        }
+    }
+
+    fun openExternalUrl(url: String) {
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            context.startActivity(intent)
+        }.onFailure {
+            viewModel.showToast("Could not open link")
         }
     }
 
@@ -119,25 +129,29 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                                     bundle = viewModel.repository.bundle,
                                     uiState = uiState,
                                     onPlay = { item, s, e -> openWatch(item.mediaType, item.id, s, e) },
+                                    onPlayNewEpisode = { ep -> openWatch("tv", ep.tmdbId, ep.season, ep.episode) },
                                     onOpenDetail = { item -> openDetail(item.mediaType, item.id) },
                                     onWatchlistClick = { item -> viewModel.openSaveMenuOrToggle(item) },
                                     onRemoveContinue = { viewModel.removeContinueWatching(it) },
                                     onClearContinue = { viewModel.clearContinueWatching() },
                                     onOpenGenre = { mt, g -> openGenre(mt, g) },
+                                    onLoadMoreRails = { viewModel.loadMoreCatalogRails() },
                                     onFooterLink = { label -> viewModel.showToast("Grim · $label") }
                                 )
                             }
 
                             MainTab.DISCOVER -> {
-                                val filtered = remember(uiState.discoverFilters) {
-                                    viewModel.repository.filterDiscover(uiState.discoverFilters)
-                                }
                                 DiscoverScreen(
                                     filters = uiState.discoverFilters,
-                                    items = filtered,
+                                    items = uiState.discoverItems,
+                                    totalResults = uiState.discoverTotalResults,
+                                    loading = uiState.discoverLoading,
+                                    loadingMore = uiState.discoverLoadingMore,
+                                    hasMore = uiState.discoverPage < uiState.discoverTotalPages,
                                     watchlistKeys = uiState.watchlistKeys,
                                     onUpdateFilters = { viewModel.updateDiscoverFilters(it) },
                                     onResetFilters = { viewModel.resetDiscoverFilters() },
+                                    onLoadMore = { viewModel.loadNextDiscoverPage() },
                                     onItemClick = { item -> openDetail(item.mediaType, item.id) },
                                     onWatchlistClick = { item -> viewModel.openSaveMenuOrToggle(item) }
                                 )
@@ -146,6 +160,7 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                             MainTab.MY_LIST -> {
                                 MyListScreen(
                                     allItems = viewModel.repository.allItems,
+                                    savedItemsMap = uiState.savedItemsMap,
                                     watchlistKeys = uiState.watchlistKeys,
                                     customLists = uiState.customLists,
                                     selectedListId = uiState.selectedListId,
@@ -159,7 +174,7 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                                         if (uiState.selectedListId == "default") {
                                             viewModel.toggleWatchlist(item)
                                         } else {
-                                            viewModel.toggleItemInCustomList(uiState.selectedListId, item.key)
+                                            viewModel.toggleItemInCustomList(uiState.selectedListId, item)
                                         }
                                     },
                                     onExploreClick = { viewModel.selectTab(MainTab.DISCOVER) }
@@ -168,13 +183,11 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                         }
                     }
 
-                    // Mobile Top Brand (Grim wordmark)
                     MobileTopOverlayBar(
                         onBrandClick = { viewModel.selectTab(MainTab.HOME) },
                         modifier = Modifier.align(Alignment.TopCenter)
                     )
 
-                    // Floating Bottom Pill Navigation Bar (Home, Movies, TV, Discover, My List | Search, Settings)
                     FloatingBottomNavPill(
                         selectedTab = uiState.selectedTab,
                         onSelectTab = { viewModel.selectTab(it) },
@@ -194,44 +207,48 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
             ) { entry ->
                 val mediaType = entry.arguments?.getString("mediaType") ?: "movie"
                 val id = entry.arguments?.getInt("id") ?: 0
-                val detail = remember(mediaType, id) { viewModel.repository.getDetail(mediaType, id) }
-                val recommendations = remember(mediaType, id) { viewModel.repository.getRecommendations(mediaType, id) }
-                val downloadSources = remember(detail.title) { viewModel.repository.getDownloadSources(detail.title) }
+                val initialDetail = remember(mediaType, id) { viewModel.repository.getDetailSync(mediaType, id) }
+                val resumeEntry = remember(uiState.continueWatching, mediaType, id) {
+                    uiState.continueWatching.firstOrNull { it.item.mediaType == mediaType && it.item.id == id }
+                }
 
                 MediaDetailScreen(
-                    detail = detail,
-                    recommendations = recommendations,
-                    downloadSources = downloadSources,
+                    initialDetail = initialDetail,
                     watchlistKeys = uiState.watchlistKeys,
                     episodeProgress = uiState.episodeProgress,
+                    resumeEntry = resumeEntry,
+                    onLoadDetailLive = { viewModel.repository.loadDetailLive(mediaType, id) },
+                    onLoadSeasonEpisodes = { tvId, seasonNum -> viewModel.repository.loadSeasonEpisodesLive(tvId, seasonNum) },
+                    onFetchDownloads = { mt, mid, s, e -> viewModel.apiClient.fetchDownloads(mt, mid, s, e) },
+                    onResolveDownloadUrl = { tok -> viewModel.apiClient.resolveDownloadUrl(tok) },
                     onBack = { navController.popBackStack() },
                     onPlay = { s, e -> openWatch(mediaType, id, s, e) },
-                    onToggleWatchlist = {
-                        val item = viewModel.repository.findItem(mediaType, id) ?: MediaItem(
-                            id = detail.id,
-                            title = detail.title,
-                            year = detail.year,
-                            rating = detail.rating,
-                            backdrop = detail.backdrop,
-                            poster = detail.poster,
-                            mediaType = detail.mediaType
+                    onWatchTrailer = { ytKey -> openExternalUrl("https://www.youtube.com/watch?v=$ytKey") },
+                    onToggleWatchlist = { d ->
+                        val item = viewModel.repository.findItem(d.mediaType, d.id) ?: MediaItem(
+                            id = d.id,
+                            title = d.title,
+                            year = d.year,
+                            rating = d.rating,
+                            backdrop = d.backdrop,
+                            poster = d.poster,
+                            mediaType = d.mediaType
                         )
                         viewModel.openSaveMenuOrToggle(item)
                     },
-                    onShare = {
+                    onShare = { d ->
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                            putExtra(Intent.EXTRA_TEXT, "Watch ${detail.title} (${detail.year}) on Grim")
+                            putExtra(Intent.EXTRA_TEXT, "Watch ${d.title} (${d.year}) on Grim")
                             type = "text/plain"
                         }
-                        context.startActivity(Intent.createChooser(sendIntent, "Share ${detail.title}"))
+                        context.startActivity(Intent.createChooser(sendIntent, "Share ${d.title}"))
                     },
                     onGenreClick = { genre -> openGenre(mediaType, genre) },
                     onCastClick = { personId -> openPerson(personId) },
                     onRecommendationClick = { rec -> openDetail(rec.mediaType, rec.id) },
                     onRecommendationWatchlist = { rec -> viewModel.openSaveMenuOrToggle(rec) },
-                    onDownloadSelected = { src ->
-                        viewModel.showToast("Prepared ${src.quality} ${src.sourceTag} (${src.size})")
-                    }
+                    onOpenDownloadUrl = { url -> openExternalUrl(url) },
+                    onShowMessage = { msg -> viewModel.showToast(msg) }
                 )
             }
 
@@ -251,8 +268,12 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                 val season = if (mediaType == "tv") (if (seasonArg > 0) seasonArg else 1) else null
                 val episode = if (mediaType == "tv") (if (episodeArg > 0) episodeArg else 1) else null
 
-                val detail = remember(mediaType, id) { viewModel.repository.getDetail(mediaType, id) }
-                val mediaItem = remember(mediaType, id) {
+                var detail by remember(mediaType, id) { mutableStateOf(viewModel.repository.getDetailSync(mediaType, id)) }
+                LaunchedEffect(mediaType, id) {
+                    detail = viewModel.repository.loadDetailLive(mediaType, id)
+                }
+
+                val mediaItem = remember(detail) {
                     viewModel.repository.findItem(mediaType, id) ?: MediaItem(
                         id = detail.id,
                         title = detail.title,
@@ -263,28 +284,38 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                         mediaType = detail.mediaType
                     )
                 }
-                val initialProgress = remember(mediaType, id, season, episode) {
-                    if (mediaType == "tv" && season != null && episode != null) {
-                        uiState.episodeProgress["${id}_${season}_$episode"] ?: 0.05f
-                    } else {
-                        uiState.continueWatching.firstOrNull { it.item.key == mediaItem.key }?.progress ?: 0.05f
+                val resumeSec = remember(mediaType, id, season, episode) {
+                    val found = uiState.continueWatching.firstOrNull {
+                        it.item.key == mediaItem.key &&
+                            (mediaType != "tv" || (it.season == season && it.episode == episode))
                     }
+                    found?.currentTimeSec ?: 0.0
                 }
 
                 WatchPlayerScreen(
                     detail = detail,
                     season = season,
                     episode = episode,
-                    initialProgress = initialProgress,
+                    resumeSec = resumeSec,
+                    settings = uiState.settings,
+                    preferredProvider = uiState.preferredProvider,
+                    episodeProgress = uiState.episodeProgress,
+                    onFetchPlaybackToken = { mt, mid, s, e -> viewModel.apiClient.fetchPlaybackToken(mt, mid, s, e) },
+                    onLoadSeasonEpisodes = { tvId, sNum -> viewModel.repository.loadSeasonEpisodesLive(tvId, sNum) },
+                    onFetchDownloads = { mt, mid, s, e -> viewModel.apiClient.fetchDownloads(mt, mid, s, e) },
+                    onResolveDownloadUrl = { tok -> viewModel.apiClient.resolveDownloadUrl(tok) },
+                    onProviderSelected = { prov -> viewModel.setPreferredProvider(prov) },
                     onBack = { navController.popBackStack() },
                     onSelectEpisode = { nextS, nextE ->
                         navController.navigate("watch/tv/$id/$nextS/$nextE") {
                             popUpTo("watch/$mediaType/$id/$seasonArg/$episodeArg") { inclusive = true }
                         }
                     },
-                    onProgressChange = { prog ->
-                        viewModel.recordPlaybackProgress(mediaItem, prog, season, episode)
-                    }
+                    onProgressChange = { prog, curSec, durSec ->
+                        viewModel.recordPlaybackProgress(mediaItem, prog, curSec, durSec, season, episode)
+                    },
+                    onOpenDownloadUrl = { url -> openExternalUrl(url) },
+                    onShowMessage = { msg -> viewModel.showToast(msg) }
                 )
             }
 
@@ -293,9 +324,10 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                 arguments = listOf(navArgument("id") { type = NavType.IntType })
             ) { entry ->
                 val id = entry.arguments?.getInt("id") ?: 0
-                val person = remember(id) { viewModel.repository.getPerson(id) }
+                val initialPerson = remember(id) { viewModel.repository.getPersonSync(id) }
                 PersonDetailScreen(
-                    person = person,
+                    initialPerson = initialPerson,
+                    onLoadPersonLive = { viewModel.repository.loadPersonLive(id) },
                     onBack = { navController.popBackStack() },
                     onCreditClick = { mt, mid -> openDetail(mt, mid) }
                 )
@@ -311,14 +343,15 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                 val mediaType = entry.arguments?.getString("mediaType") ?: "movie"
                 val rawGenre = entry.arguments?.getString("genreName") ?: "Action"
                 val genreName = URLDecoder.decode(rawGenre, "UTF-8")
-                val items = remember(mediaType, genreName) {
-                    viewModel.repository.getItemsForGenre(mediaType, genreName)
+                val initialItems = remember(mediaType, genreName) {
+                    viewModel.repository.getItemsForGenreLocal(mediaType, genreName)
                 }
                 GenreHubScreen(
                     mediaType = mediaType,
                     genreName = genreName,
-                    items = items,
+                    initialItems = initialItems,
                     watchlistKeys = uiState.watchlistKeys,
+                    onLoadGenrePage = { page -> viewModel.repository.loadGenreItemsLive(mediaType, genreName, page) },
                     onBack = { navController.popBackStack() },
                     onItemClick = { item -> openDetail(item.mediaType, item.id) },
                     onWatchlistClick = { item -> viewModel.openSaveMenuOrToggle(item) },
@@ -336,7 +369,7 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                 recentSearches = uiState.recentSearches,
                 trendingItems = trending,
                 watchlistKeys = uiState.watchlistKeys,
-                onSearch = { q -> viewModel.repository.search(q) },
+                onSearch = { q -> viewModel.repository.searchLive(q) },
                 onSaveRecent = { viewModel.addRecentSearch(it) },
                 onRemoveRecent = { viewModel.removeRecentSearch(it) },
                 onClearRecent = { viewModel.clearRecentSearches() },
@@ -362,15 +395,25 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
             SettingsDialog(
                 settings = uiState.settings,
                 onUpdateSettings = { viewModel.updateSettings(it) },
-                onConnectSimkl = { viewModel.signInWithSimkl() },
+                onConnectSimkl = {
+                    viewModel.setSettingsVisible(false)
+                    viewModel.setSignInVisible(true)
+                },
+                onImportSimkl = { viewModel.importFromSimkl() },
                 onDismiss = { viewModel.setSettingsVisible(false) }
             )
         }
 
         if (uiState.showSignInDialog) {
             SignInDialog(
-                onSignInEmail = { name, email -> viewModel.signInWithEmail(name, email) },
-                onSignInSimkl = { viewModel.signInWithSimkl() },
+                authBusy = uiState.authBusy,
+                authError = uiState.authError,
+                simklPin = uiState.simklPin,
+                onSignInEmail = { email, password -> viewModel.signInWithEmail(email, password) },
+                onSignUpEmail = { name, email, password -> viewModel.signUpWithEmail(name, email, password) },
+                onStartSimklPin = { viewModel.startSimklPinFlow() },
+                onCancelSimklPin = { viewModel.cancelSimklPinFlow() },
+                onOpenUrl = { url -> openExternalUrl(url) },
                 onDismiss = { viewModel.setSignInVisible(false) }
             )
         }
@@ -381,8 +424,8 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                 inDefaultWatchlist = item.key in uiState.watchlistKeys,
                 customLists = uiState.customLists,
                 onToggleDefault = { viewModel.toggleWatchlist(item) },
-                onToggleCustomList = { listId -> viewModel.toggleItemInCustomList(listId, item.key) },
-                onCreateListWithItem = { name -> viewModel.createCustomList(name, item.key) },
+                onToggleCustomList = { listId -> viewModel.toggleItemInCustomList(listId, item) },
+                onCreateListWithItem = { name -> viewModel.createCustomList(name, item) },
                 onDismiss = { viewModel.dismissSaveMenu() }
             )
         }

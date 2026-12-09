@@ -11,9 +11,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.VolumeOff
-import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,66 +37,115 @@ import com.sevenmovies.app.ui.theme.ManropeFont
 import com.sevenmovies.app.ui.theme.SevenColors
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
 import com.sevenmovies.app.ui.theme.pressableScale
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaDetailScreen(
-    detail: MediaDetail,
-    recommendations: List<MediaItem>,
-    downloadSources: List<DownloadSource>,
+    initialDetail: MediaDetail,
     watchlistKeys: Set<String>,
     episodeProgress: Map<String, Float>,
+    resumeEntry: ContinueWatchingEntry?,
+    onLoadDetailLive: suspend () -> MediaDetail,
+    onLoadSeasonEpisodes: suspend (Int, Int) -> List<EpisodeInfo>,
+    onFetchDownloads: suspend (String, Int, Int?, Int?) -> List<DownloadSource>?,
+    onResolveDownloadUrl: suspend (String) -> String?,
     onBack: () -> Unit,
     onPlay: (Int?, Int?) -> Unit,
-    onToggleWatchlist: () -> Unit,
-    onShare: () -> Unit,
+    onWatchTrailer: (String) -> Unit,
+    onToggleWatchlist: (MediaDetail) -> Unit,
+    onShare: (MediaDetail) -> Unit,
     onGenreClick: (String) -> Unit,
     onCastClick: (Int) -> Unit,
     onRecommendationClick: (MediaItem) -> Unit,
     onRecommendationWatchlist: (MediaItem) -> Unit,
-    onDownloadSelected: (DownloadSource) -> Unit
+    onOpenDownloadUrl: (String) -> Unit,
+    onShowMessage: (String) -> Unit
 ) {
+    var detail by remember(initialDetail.id, initialDetail.mediaType) { mutableStateOf(initialDetail) }
+    var isRefreshingDetail by remember(initialDetail.id, initialDetail.mediaType) { mutableStateOf(true) }
+
+    LaunchedEffect(initialDetail.id, initialDetail.mediaType) {
+        isRefreshingDetail = true
+        detail = onLoadDetailLive()
+        isRefreshingDetail = false
+    }
+
     val isTv = detail.mediaType == "tv"
     val itemKey = "${detail.mediaType}_${detail.id}"
     val isSaved = itemKey in watchlistKeys
 
-    var trailerMuted by remember { mutableStateOf(true) }
-    var showDownloadSheet by remember { mutableStateOf(false) }
-    var downloadLabel by remember { mutableStateOf(detail.title) }
-
     var selectedSeason by remember(detail.id) {
-        mutableIntStateOf(detail.seasons.firstOrNull()?.seasonNumber ?: 1)
+        mutableIntStateOf(resumeEntry?.season ?: detail.seasons.firstOrNull()?.seasonNumber ?: 1)
     }
     var seasonDropdownExpanded by remember { mutableStateOf(false) }
     var episodeQuery by remember { mutableStateOf("") }
     var newestFirst by remember { mutableStateOf(false) }
 
-    val seasonEpisodes = remember(detail, selectedSeason, episodeQuery, newestFirst) {
-        val base = detail.episodes.filter { it.seasonNumber == selectedSeason }.ifEmpty {
-            val count = detail.seasons.firstOrNull { it.seasonNumber == selectedSeason }?.episodeCount?.coerceIn(1, 12) ?: 8
-            (1..count).map { ep ->
-                EpisodeInfo(
-                    id = detail.id * 1000 + selectedSeason * 100 + ep,
-                    seasonNumber = selectedSeason,
-                    episodeNumber = ep,
-                    name = "Episode $ep",
-                    overview = detail.overview,
-                    runtime = if (detail.runtime > 0) detail.runtime else 44,
-                    airDate = detail.year,
-                    still = detail.backdrop
-                )
+    var liveSeasonEpisodes by remember(detail.id, selectedSeason) {
+        mutableStateOf(detail.episodes.filter { it.seasonNumber == selectedSeason })
+    }
+    var episodesLoading by remember(detail.id, selectedSeason) { mutableStateOf(false) }
+
+    LaunchedEffect(detail.id, detail.seasons, selectedSeason, isTv) {
+        if (isTv) {
+            val fromDetail = detail.episodes.filter { it.seasonNumber == selectedSeason }
+            if (fromDetail.isNotEmpty()) {
+                liveSeasonEpisodes = fromDetail
+            } else {
+                episodesLoading = true
+                val fetched = onLoadSeasonEpisodes(detail.id, selectedSeason)
+                liveSeasonEpisodes = fetched
+                episodesLoading = false
             }
         }
-        val filtered = if (episodeQuery.isBlank()) base else {
+    }
+
+    val displayedEpisodes = remember(liveSeasonEpisodes, episodeQuery, newestFirst) {
+        val filtered = if (episodeQuery.isBlank()) liveSeasonEpisodes else {
             val q = episodeQuery.trim().lowercase()
-            base.filter { it.name.lowercase().contains(q) || it.episodeNumber.toString() == q }
+            liveSeasonEpisodes.filter { it.name.lowercase().contains(q) || it.episodeNumber.toString() == q }
         }
         if (newestFirst) filtered.reversed() else filtered
     }
 
-    val watchedCount = remember(seasonEpisodes, episodeProgress) {
-        seasonEpisodes.count { (episodeProgress["${detail.id}_${it.seasonNumber}_${it.episodeNumber}"] ?: 0f) >= 0.85f }
+    val watchedCount = remember(liveSeasonEpisodes, episodeProgress) {
+        liveSeasonEpisodes.count { (episodeProgress["${detail.id}_${it.seasonNumber}_${it.episodeNumber}"] ?: 0f) >= 0.85f }
+    }
+
+    // Live download bottom sheet state
+    var showDownloadSheet by remember { mutableStateOf(false) }
+    var downloadTargetSeason by remember { mutableStateOf<Int?>(null) }
+    var downloadTargetEpisode by remember { mutableStateOf<Int?>(null) }
+    var downloadLabel by remember { mutableStateOf(detail.title) }
+    var downloadsLoading by remember { mutableStateOf(false) }
+    var downloadSources by remember { mutableStateOf<List<DownloadSource>>(emptyList()) }
+    var resolvingToken by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(showDownloadSheet, detail.id, downloadTargetSeason, downloadTargetEpisode) {
+        if (showDownloadSheet) {
+            downloadsLoading = true
+            downloadSources = onFetchDownloads(
+                detail.mediaType,
+                detail.id,
+                downloadTargetSeason,
+                downloadTargetEpisode
+            ).orEmpty()
+            downloadsLoading = false
+        }
+    }
+
+    val primaryPlayLabel = remember(isTv, selectedSeason, resumeEntry) {
+        when {
+            isTv && resumeEntry?.season != null && resumeEntry.episode != null ->
+                "Resume S${resumeEntry.season} E${resumeEntry.episode}"
+            !isTv && (resumeEntry?.progress ?: 0f) > 0.05f ->
+                "Resume (${((resumeEntry?.progress ?: 0f) * 100).toInt()}%)"
+            isTv -> "Play S$selectedSeason E1"
+            else -> "Play"
+        }
     }
 
     Box(
@@ -123,7 +171,6 @@ fun MediaDetailScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
-                    // Mobile .dp-hero-shade multi-stop gradient
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -148,13 +195,12 @@ fun MediaDetailScreen(
                             text = detail.title,
                             fontFamily = SpaceGroteskFont,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 40.sp,
+                            fontSize = 38.sp,
                             lineHeight = 36.sp,
                             letterSpacing = (-0.075).em,
                             color = SevenColors.Paper
                         )
 
-                        // .dp-facts: ★ rating · year · runtime / seasons · cert badge
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -219,7 +265,6 @@ fun MediaDetailScreen(
                             }
                         }
 
-                        // .dp-genres dot-separated clickable links
                         if (detail.genres.isNotEmpty()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -258,20 +303,34 @@ fun MediaDetailScreen(
                             lineHeight = 20.5.sp,
                             color = SevenColors.Ink2
                         )
+                    } else if (isRefreshingDetail) {
+                        LinearProgressIndicator(
+                            color = SevenColors.Paper,
+                            trackColor = SevenColors.Surface2,
+                            modifier = Modifier.fillMaxWidth().height(2.dp)
+                        )
                     }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Primary Play button (42dp height, flex-1)
                         Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(42.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(SevenColors.Paper)
-                                .pressableScale(0.97f) { onPlay(if (isTv) selectedSeason else null, if (isTv) 1 else null) }
+                                .pressableScale(0.97f) {
+                                    if (isTv) {
+                                        onPlay(
+                                            resumeEntry?.season ?: selectedSeason,
+                                            resumeEntry?.episode ?: 1
+                                        )
+                                    } else {
+                                        onPlay(null, null)
+                                    }
+                                }
                                 .padding(horizontal = 22.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
@@ -284,7 +343,7 @@ fun MediaDetailScreen(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = if (isTv) "Play S${selectedSeason} E1" else "Play",
+                                text = primaryPlayLabel,
                                 fontFamily = ManropeFont,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.5.sp,
@@ -292,27 +351,26 @@ fun MediaDetailScreen(
                             )
                         }
 
-                        // Watchlist icon button (42dp circle)
                         CircleActionButton(
                             icon = if (isSaved) Icons.Rounded.Check else Icons.Rounded.Add,
                             contentDescription = "Watchlist",
                             active = isSaved,
-                            onClick = onToggleWatchlist
+                            onClick = { onToggleWatchlist(detail) }
                         )
 
-                        // Share icon button (42dp circle)
                         CircleActionButton(
                             icon = Icons.Outlined.Share,
                             contentDescription = "Share",
-                            onClick = onShare
+                            onClick = { onShare(detail) }
                         )
 
-                        // Download icon button (42dp circle)
                         CircleActionButton(
                             icon = Icons.Outlined.Download,
                             contentDescription = "Download",
                             onClick = {
                                 downloadLabel = detail.title
+                                downloadTargetSeason = if (isTv) selectedSeason else null
+                                downloadTargetEpisode = if (isTv) 1 else null
                                 showDownloadSheet = true
                             }
                         )
@@ -351,14 +409,13 @@ fun MediaDetailScreen(
                                     color = SevenColors.Paper
                                 )
                                 Text(
-                                    text = "$watchedCount of ${seasonEpisodes.size} episodes watched",
+                                    text = "$watchedCount of ${liveSeasonEpisodes.size} episodes watched",
                                     fontFamily = DmMonoFont,
                                     fontSize = 11.sp,
                                     color = SevenColors.Muted
                                 )
                             }
 
-                            // Season Dropdown
                             Box {
                                 Row(
                                     modifier = Modifier
@@ -396,7 +453,7 @@ fun MediaDetailScreen(
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
-                                                    text = "${season.name} (${season.episodeCount})",
+                                                    text = if (season.episodeCount > 0) "${season.name} (${season.episodeCount})" else season.name,
                                                     fontFamily = ManropeFont,
                                                     color = if (season.seasonNumber == selectedSeason) SevenColors.Paper else SevenColors.Ink2
                                                 )
@@ -411,7 +468,7 @@ fun MediaDetailScreen(
                             }
                         }
 
-                        if (seasonEpisodes.size > 6 || episodeQuery.isNotBlank()) {
+                        if (liveSeasonEpisodes.size > 6 || episodeQuery.isNotBlank()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -453,22 +510,41 @@ fun MediaDetailScreen(
                     }
                 }
 
-                items(seasonEpisodes, key = { "ep_${it.seasonNumber}_${it.episodeNumber}" }) { ep ->
-                    val progress = episodeProgress["${detail.id}_${ep.seasonNumber}_${ep.episodeNumber}"] ?: 0f
-                    EpisodeCard(
-                        episode = ep,
-                        fallbackImage = detail.backdrop,
-                        progress = progress,
-                        onPlay = { onPlay(ep.seasonNumber, ep.episodeNumber) },
-                        onDownload = {
-                            downloadLabel = "${detail.title} S${ep.seasonNumber}E${ep.episodeNumber}"
-                            showDownloadSheet = true
+                if (episodesLoading) {
+                    item(key = "dp_ep_loading") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 28.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = SevenColors.Paper,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(24.dp)
+                            )
                         }
-                    )
+                    }
+                } else {
+                    items(displayedEpisodes, key = { "ep_${it.seasonNumber}_${it.episodeNumber}" }) { ep ->
+                        val progress = episodeProgress["${detail.id}_${ep.seasonNumber}_${ep.episodeNumber}"] ?: 0f
+                        EpisodeCard(
+                            episode = ep,
+                            fallbackImage = detail.backdrop,
+                            progress = progress,
+                            onPlay = { onPlay(ep.seasonNumber, ep.episodeNumber) },
+                            onDownload = {
+                                downloadLabel = "${detail.title} S${ep.seasonNumber}E${ep.episodeNumber}"
+                                downloadTargetSeason = ep.seasonNumber
+                                downloadTargetEpisode = ep.episodeNumber
+                                showDownloadSheet = true
+                            }
+                        )
+                    }
                 }
             }
 
-            // Cast Rail (.cast-rail: 104dp wide, 3:4 portrait aspect ratio)
+            // Cast Rail (.cast-rail)
             if (detail.cast.isNotEmpty()) {
                 item(key = "dp_cast") {
                     Column(
@@ -556,8 +632,8 @@ fun MediaDetailScreen(
                 }
             }
 
-            // More like this (.rel-grid: 3-column poster grid matching mobile CSS)
-            if (recommendations.isNotEmpty()) {
+            // More like this (.rel-grid)
+            if (detail.recommendations.isNotEmpty()) {
                 item(key = "dp_more") {
                     Column(
                         modifier = Modifier
@@ -579,7 +655,7 @@ fun MediaDetailScreen(
                             letterSpacing = (-0.02).em,
                             color = SevenColors.Paper
                         )
-                        val rows = remember(recommendations) { recommendations.take(12).chunked(3) }
+                        val rows = remember(detail.recommendations) { detail.recommendations.take(12).chunked(3) }
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             rows.forEach { rowItems ->
                                 Row(
@@ -606,32 +682,43 @@ fun MediaDetailScreen(
             }
         }
 
-        // Floating back + trailer mute header (.sn)
+        // Floating back + optional Trailer pill (.sn)
         SubPageTopBar(
             onBack = onBack,
             trailing = {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(SevenColors.Glass)
-                        .border(1.dp, SevenColors.SecondaryBtnBorder, CircleShape)
-                        .clickable { trailerMuted = !trailerMuted },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (trailerMuted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
-                        contentDescription = "Toggle trailer audio",
-                        tint = SevenColors.Paper,
-                        modifier = Modifier.size(19.dp)
-                    )
+                if (detail.trailerKey.isNotBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(SevenColors.Glass)
+                            .border(1.dp, SevenColors.SecondaryBtnBorder, RoundedCornerShape(999.dp))
+                            .clickable { onWatchTrailer(detail.trailerKey) }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PlayCircle,
+                            contentDescription = "Watch trailer",
+                            tint = SevenColors.Paper,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "Trailer",
+                            fontFamily = ManropeFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            color = SevenColors.Paper
+                        )
+                    }
                 }
             },
             modifier = Modifier.align(Alignment.TopCenter)
         )
     }
 
-    // Download Modal Bottom Sheet (.dl-layer, 22dp top corners)
+    // Live Download Modal Bottom Sheet (.dl-layer)
     if (showDownloadSheet) {
         ModalBottomSheet(
             onDismissRequest = { showDownloadSheet = false },
@@ -639,30 +726,89 @@ fun MediaDetailScreen(
             shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
             dragHandle = { BottomSheetDefaults.DragHandle(color = SevenColors.HairlineStrong) }
         ) {
-            Column(
+            LiveDownloadSheetContent(
+                title = downloadLabel,
+                loading = downloadsLoading,
+                sources = downloadSources,
+                resolvingToken = resolvingToken,
+                onSelectSource = { src ->
+                    if (src.token.isBlank()) {
+                        onShowMessage("File unavailable right now")
+                        return@LiveDownloadSheetContent
+                    }
+                    resolvingToken = src.token
+                    scope.launch {
+                        val url = onResolveDownloadUrl(src.token)
+                        resolvingToken = null
+                        if (!url.isNullOrBlank()) {
+                            showDownloadSheet = false
+                            onOpenDownloadUrl(url)
+                        } else {
+                            onShowMessage("This file link expired or is unavailable.")
+                        }
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+fun LiveDownloadSheetContent(
+    title: String,
+    loading: Boolean,
+    sources: List<DownloadSource>,
+    resolvingToken: String?,
+    onSelectSource: (DownloadSource) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "DOWNLOAD",
+            fontFamily = DmMonoFont,
+            fontSize = 11.sp,
+            letterSpacing = 0.16.em,
+            color = SevenColors.Muted
+        )
+        Text(
+            text = title,
+            fontFamily = SpaceGroteskFont,
+            fontWeight = FontWeight.Medium,
+            fontSize = 20.sp,
+            color = SevenColors.Paper,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        if (loading) {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "DOWNLOAD",
-                    fontFamily = DmMonoFont,
-                    fontSize = 11.sp,
-                    letterSpacing = 0.16.em,
-                    color = SevenColors.Muted
-                )
-                Text(
-                    text = downloadLabel,
-                    fontFamily = SpaceGroteskFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 20.sp,
-                    letterSpacing = (-0.03).em,
-                    color = SevenColors.Paper
-                )
-
-                downloadSources.forEach { src ->
+                CircularProgressIndicator(color = SevenColors.Paper, strokeWidth = 2.dp, modifier = Modifier.size(26.dp))
+            }
+        } else if (sources.isEmpty()) {
+            Text(
+                text = "No direct download files found for this title yet.",
+                fontFamily = ManropeFont,
+                fontSize = 13.sp,
+                color = SevenColors.Muted,
+                modifier = Modifier.padding(vertical = 20.dp)
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(sources, key = { "${it.token}_${it.title}" }) { src ->
+                    val busy = resolvingToken == src.token && src.token.isNotBlank()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -673,10 +819,7 @@ fun MediaDetailScreen(
                                 if (src.recommended) SevenColors.HairlineStrong else SevenColors.Hairline,
                                 RoundedCornerShape(12.dp)
                             )
-                            .pressableScale(0.98f) {
-                                showDownloadSheet = false
-                                onDownloadSelected(src)
-                            }
+                            .clickable(enabled = resolvingToken == null) { onSelectSource(src) }
                             .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -707,11 +850,13 @@ fun MediaDetailScreen(
                                     text = src.sourceTag,
                                     fontFamily = DmMonoFont,
                                     fontSize = 11.sp,
-                                    color = SevenColors.Ink2
+                                    color = SevenColors.Ink2,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 if (src.recommended) {
                                     Text(
-                                        text = "· Recommended",
+                                        text = "· Best",
                                         fontFamily = DmMonoFont,
                                         fontSize = 10.5.sp,
                                         color = SevenColors.GoodGreen
@@ -719,23 +864,34 @@ fun MediaDetailScreen(
                                 }
                             }
                             Text(
-                                text = "${src.size} · ${src.audio}",
+                                text = listOf(src.size, src.audio).filter { it.isNotBlank() }.joinToString(" · "),
                                 fontFamily = ManropeFont,
                                 fontSize = 12.sp,
-                                color = SevenColors.Muted
+                                color = SevenColors.Muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Icon(
-                            imageVector = Icons.Outlined.Download,
-                            contentDescription = "Download",
-                            tint = SevenColors.Paper,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Spacer(Modifier.width(10.dp))
+                        if (busy) {
+                            CircularProgressIndicator(
+                                color = SevenColors.Paper,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = "Download",
+                                tint = SevenColors.Paper,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
             }
         }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -750,13 +906,13 @@ private fun CircleActionButton(
         modifier = Modifier
             .size(42.dp)
             .clip(CircleShape)
-            .background(if (active) SevenColors.Accent else SevenColors.SecondaryBtnBg)
+            .background(if (active) SevenColors.Paper else SevenColors.SecondaryBtnBg)
             .border(
                 1.dp,
-                if (active) SevenColors.Accent else SevenColors.SecondaryBtnBorder,
+                if (active) SevenColors.Paper else SevenColors.SecondaryBtnBorder,
                 CircleShape
             )
-            .pressableScale(0.94f, onClick = onClick),
+            .pressableScale(0.92f, onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -787,11 +943,11 @@ private fun EpisodeCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 5.dp)
+            .padding(horizontal = 20.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(SevenColors.Surface1)
             .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp))
-            .pressableScale(0.985f, onClick = onPlay)
+            .pressableScale(0.985f, onPlay)
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top
@@ -882,7 +1038,7 @@ private fun EpisodeCard(
                     text = episode.overview,
                     fontFamily = ManropeFont,
                     fontSize = 12.sp,
-                    lineHeight = 16.5.sp,
+                    lineHeight = 16.sp,
                     color = SevenColors.Muted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis

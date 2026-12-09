@@ -5,10 +5,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,22 +28,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.sevenmovies.app.data.DiscoverFilters
+import com.sevenmovies.app.data.GrimCatalogDefs
 import com.sevenmovies.app.data.MediaItem
 import com.sevenmovies.app.ui.components.MediaPosterCard
 import com.sevenmovies.app.ui.theme.DmMonoFont
 import com.sevenmovies.app.ui.theme.ManropeFont
 import com.sevenmovies.app.ui.theme.PageGlowWash
 import com.sevenmovies.app.ui.theme.SevenColors
+import com.sevenmovies.app.ui.theme.ShimmerBox
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
+import java.text.NumberFormat
+import java.util.Locale
 
-private val movieGenres = listOf("All", "Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Thriller")
-private val tvGenres = listOf("All", "Action & Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family", "Mystery", "Sci-Fi & Fantasy")
-private val yearOptions = listOf("Any year", "2026", "2025", "2024", "2020s", "2010s", "2000s", "1990s", "1980s", "Before 1980")
+private val yearOptions = listOf(
+    "Any year", "2026", "2025", "2024", "2023", "2022", "2021", "2020",
+    "2020s", "2010s", "2000s", "1990s", "1980s", "1970s", "Before 1970"
+)
 private val ratingOptions = listOf("Any rating", "5+", "6+", "7+", "8+")
-private val languageOptions = listOf("Any language", "English", "Korean", "Japanese", "Spanish", "French", "Hindi", "German", "Italian")
 private val movieLengthOptions = listOf("Any length", "Under 90 min", "90 min – 2 hrs", "Over 2 hrs")
-private val tvLengthOptions = listOf("Any length", "<30 min", "30–60 min", "Hour-long")
-private val serviceOptions = listOf("Any service", "Netflix", "Prime Video", "Disney+", "HBO Max", "Apple TV+", "Hulu", "Paramount+", "Peacock", "Crunchyroll")
+private val tvLengthOptions = listOf("Any length", "Episodes under 30 min", "30–60 min episodes", "Hour-long episodes")
 private val sortOptions = listOf("Most popular", "Highest rated", "Newest", "Oldest", "Hidden gems")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,13 +54,31 @@ private val sortOptions = listOf("Most popular", "Highest rated", "Newest", "Old
 fun DiscoverScreen(
     filters: DiscoverFilters,
     items: List<MediaItem>,
+    totalResults: Int,
+    loading: Boolean,
+    loadingMore: Boolean,
+    hasMore: Boolean,
     watchlistKeys: Set<String>,
     onUpdateFilters: ((DiscoverFilters) -> DiscoverFilters) -> Unit,
     onResetFilters: () -> Unit,
+    onLoadMore: () -> Unit,
     onItemClick: (MediaItem) -> Unit,
     onWatchlistClick: (MediaItem) -> Unit
 ) {
     var activeFilterSheet by remember { mutableStateOf<String?>(null) }
+    val gridState = rememberLazyGridState()
+
+    // Trigger infinite scroll when near bottom of grid
+    val shouldLoadMore by remember(items.size, loading, loadingMore, hasMore) {
+        derivedStateOf {
+            if (!hasMore || loading || loadingMore || items.isEmpty()) return@derivedStateOf false
+            val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisible >= items.size - 6
+        }
+    }
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) onLoadMore()
+    }
 
     val hasActiveFilters = filters.genre != "All" ||
         filters.year != "Any year" ||
@@ -65,12 +88,17 @@ fun DiscoverScreen(
         filters.service != "Any service" ||
         filters.sort != "Most popular"
 
+    val countLabel = remember(totalResults, items.size) {
+        val n = if (totalResults > 0) totalResults else items.size
+        if (n >= 10_000) "10,000+ titles"
+        else "${NumberFormat.getIntegerInstance(Locale.US).format(n)} titles"
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(SevenColors.Bg)
     ) {
-        // Ambient top glow (.page-glow)
         PageGlowWash(
             primaryColor = Color(0xFF273B4F),
             secondaryColor = Color(0xFF342847),
@@ -78,6 +106,7 @@ fun DiscoverScreen(
         )
 
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(3),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 84.dp, bottom = 120.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -86,7 +115,6 @@ fun DiscoverScreen(
         ) {
             item(span = { GridItemSpan(3) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    // Header + Segmented Movies / TV shows toggle (.dz-type)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -118,8 +146,10 @@ fun DiscoverScreen(
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(if (selected) SevenColors.Paper else Color.Transparent)
                                         .clickable {
-                                            onUpdateFilters {
-                                                it.copy(mediaType = type, genre = "All", length = "Any length")
+                                            if (!selected) {
+                                                onUpdateFilters {
+                                                    it.copy(mediaType = type, genre = "All", length = "Any length")
+                                                }
                                             }
                                         }
                                         .padding(horizontal = 16.dp),
@@ -137,7 +167,6 @@ fun DiscoverScreen(
                         }
                     }
 
-                    // Horizontal filter pill row (.dz-filters, 40dp height)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -181,7 +210,6 @@ fun DiscoverScreen(
                         )
                     }
 
-                    // Hairline divider + Action bar (.dz-bar)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(
                             modifier = Modifier
@@ -199,7 +227,7 @@ fun DiscoverScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    text = "${items.size} titles",
+                                    text = if (loading) "Loading..." else countLabel,
                                     fontFamily = ManropeFont,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 13.sp,
@@ -233,9 +261,7 @@ fun DiscoverScreen(
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(Color(0x08FFFFFF))
                                     .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
-                                    .clickable {
-                                        items.randomOrNull()?.let(onItemClick)
-                                    }
+                                    .clickable { items.randomOrNull()?.let(onItemClick) }
                                     .padding(horizontal = 13.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -250,8 +276,8 @@ fun DiscoverScreen(
                                     text = "Pick one for me",
                                     fontFamily = ManropeFont,
                                     fontWeight = FontWeight.Medium,
-                                    fontSize = 12.5.sp,
-                                    color = SevenColors.Ink2
+                                    fontSize = 12.sp,
+                                    color = SevenColors.Paper
                                 )
                             }
                         }
@@ -259,27 +285,54 @@ fun DiscoverScreen(
                 }
             }
 
-            items(items, key = { "disc_${it.key}" }) { item ->
-                MediaPosterCard(
-                    item = item,
-                    isSaved = item.key in watchlistKeys,
-                    onClick = { onItemClick(item) },
-                    onWatchlistClick = { onWatchlistClick(item) }
-                )
+            if (loading && items.isEmpty()) {
+                items(12) {
+                    ShimmerBox(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(2f / 3f)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                }
+            } else {
+                items(items, key = { "disc_${it.key}" }) { item ->
+                    MediaPosterCard(
+                        item = item,
+                        isSaved = item.key in watchlistKeys,
+                        onClick = { onItemClick(item) },
+                        onWatchlistClick = { onWatchlistClick(item) }
+                    )
+                }
+
+                if (loadingMore) {
+                    item(span = { GridItemSpan(3) }) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = SevenColors.Paper,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 
-    // Bottom sheet for active filter popover (.dz-pop, 22dp top corners)
     if (activeFilterSheet != null) {
         val kind = activeFilterSheet!!
         val options = when (kind) {
-            "Genre" -> if (filters.mediaType == "tv") tvGenres else movieGenres
+            "Genre" -> listOf("All") + (if (filters.mediaType == "tv") GrimCatalogDefs.tvGenres else GrimCatalogDefs.movieGenres).map { it.name }
             "Year" -> yearOptions
             "Rating" -> ratingOptions
-            "Language" -> languageOptions
+            "Language" -> listOf("Any language") + GrimCatalogDefs.languages.map { it.name }
             "Length" -> if (filters.mediaType == "tv") tvLengthOptions else movieLengthOptions
-            "Service" -> serviceOptions
+            "Service" -> listOf("Any service") + GrimCatalogDefs.services.map { it.name }
             else -> sortOptions
         }
         val selectedValue = when (kind) {
@@ -302,7 +355,7 @@ fun DiscoverScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
@@ -310,13 +363,16 @@ fun DiscoverScreen(
                     fontFamily = DmMonoFont,
                     fontSize = 11.sp,
                     letterSpacing = 0.16.em,
-                    color = SevenColors.Ink3,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    color = SevenColors.Muted
                 )
 
-                val chunked = options.chunked(2)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    chunked.forEach { row ->
+                val chunked = remember(options) { options.chunked(2) }
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(chunked.size) { rowIdx ->
+                        val row = chunked[rowIdx]
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -326,12 +382,11 @@ fun DiscoverScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(44.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isSel) SevenColors.Paper else Color(0x0AFFFFFF))
+                                        .background(if (isSel) SevenColors.Paper else SevenColors.Surface2)
                                         .border(
                                             1.dp,
-                                            if (isSel) Color.Transparent else SevenColors.Hairline,
+                                            if (isSel) SevenColors.Paper else SevenColors.Hairline,
                                             RoundedCornerShape(10.dp)
                                         )
                                         .clickable {
@@ -348,14 +403,13 @@ fun DiscoverScreen(
                                             }
                                             activeFilterSheet = null
                                         }
-                                        .padding(horizontal = 12.dp),
-                                    contentAlignment = Alignment.CenterStart
+                                        .padding(horizontal = 12.dp, vertical = 11.dp)
                                 ) {
                                     Text(
                                         text = opt,
-                                        fontFamily = SpaceGroteskFont,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 14.sp,
+                                        fontFamily = ManropeFont,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                        fontSize = 13.sp,
                                         color = if (isSel) SevenColors.OnPaper else SevenColors.Paper,
                                         maxLines = 1
                                     )
@@ -381,28 +435,28 @@ private fun FilterPill(
         modifier = Modifier
             .height(40.dp)
             .clip(RoundedCornerShape(999.dp))
-            .background(if (active) SevenColors.Paper else Color(0x08FFFFFF))
+            .background(if (active) Color(0x1FF3F0EA) else Color(0x0AFFFFFF))
             .border(
                 1.dp,
-                if (active) Color.Transparent else SevenColors.Hairline,
+                if (active) SevenColors.HairlineStrong else SevenColors.Hairline,
                 RoundedCornerShape(999.dp)
             )
             .clickable(onClick = onClick)
-            .padding(start = 15.dp, end = 11.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Text(
             text = label,
             fontFamily = ManropeFont,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             fontSize = 13.sp,
-            color = if (active) SevenColors.OnPaper else SevenColors.Ink2
+            color = if (active) SevenColors.Paper else SevenColors.Ink2
         )
         Icon(
             imageVector = Icons.Rounded.KeyboardArrowDown,
             contentDescription = null,
-            tint = if (active) SevenColors.OnPaper.copy(alpha = 0.7f) else SevenColors.Ink2.copy(alpha = 0.55f),
+            tint = if (active) SevenColors.Paper else SevenColors.Muted,
             modifier = Modifier.size(16.dp)
         )
     }

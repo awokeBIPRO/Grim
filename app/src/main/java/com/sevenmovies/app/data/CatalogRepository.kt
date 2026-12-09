@@ -2,8 +2,13 @@ package com.sevenmovies.app.data
 
 import android.content.Context
 import kotlinx.serialization.json.Json
+import java.util.concurrent.ConcurrentHashMap
 
-class CatalogRepository(private val context: Context) {
+class CatalogRepository(
+    private val context: Context,
+    val localStore: LocalStore,
+    val api: GrimApiClient
+) {
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -15,106 +20,142 @@ class CatalogRepository(private val context: Context) {
         json.decodeFromString(CatalogBundle.serializer(), text)
     }
 
-    val allItems: List<MediaItem> by lazy {
-        val map = LinkedHashMap<String, MediaItem>()
-        val lists = listOf(
-            bundle.heroMovies,
-            bundle.heroTv,
-            bundle.mostWatched,
-            bundle.popularMovies,
-            bundle.popularTv,
-            bundle.featuredMovies,
-            bundle.featuredTv,
-            bundle.topRated,
-            bundle.discoverMovies,
-            bundle.discoverTv
-        ) + bundle.genreRails.map { it.items }
+    private val dynamicItems = ConcurrentHashMap<String, MediaItem>()
+    private val detailCache = ConcurrentHashMap<String, MediaDetail>()
+    private val seasonCache = ConcurrentHashMap<String, List<EpisodeInfo>>()
+    private val personCache = ConcurrentHashMap<Int, PersonDetail>()
 
-        for (list in lists) {
-            for (item in list) {
-                if (item.id > 0 && item.title.isNotBlank()) {
-                    map.putIfAbsent(item.key, item)
-                }
-            }
-        }
-        map.values.toList()
+    init {
+        localStore.loadSavedItems().forEach { (k, v) -> dynamicItems[k] = v }
     }
 
+    fun rememberItems(items: Collection<MediaItem>) {
+        items.forEach { if (it.id > 0 && it.title.isNotBlank()) dynamicItems[it.key] = it }
+    }
+
+    fun rememberItem(item: MediaItem) {
+        if (item.id > 0 && item.title.isNotBlank()) dynamicItems[item.key] = item
+    }
+
+    val allItems: List<MediaItem>
+        get() {
+            val map = LinkedHashMap<String, MediaItem>()
+            val lists = listOf(
+                bundle.heroMovies,
+                bundle.heroTv,
+                bundle.mostWatched,
+                bundle.popularMovies,
+                bundle.popularTv,
+                bundle.featuredMovies,
+                bundle.featuredTv,
+                bundle.topRated,
+                bundle.discoverMovies,
+                bundle.discoverTv
+            ) + bundle.genreRails.map { it.items }
+
+            for (list in lists) {
+                for (item in list) {
+                    if (item.id > 0 && item.title.isNotBlank()) {
+                        map.putIfAbsent(item.key, item)
+                    }
+                }
+            }
+            for ((k, v) in dynamicItems) {
+                map.putIfAbsent(k, v)
+            }
+            return map.values.toList()
+        }
+
     fun findItem(mediaType: String, id: Int): MediaItem? {
+        val key = "${mediaType}_$id"
+        dynamicItems[key]?.let { return it }
         return allItems.firstOrNull { it.mediaType == mediaType && it.id == id }
             ?: allItems.firstOrNull { it.id == id }
     }
 
-    fun getDetail(mediaType: String, id: Int): MediaDetail {
-        val exact = bundle.details["${mediaType}_$id"]
-        if (exact != null) return exact
+    fun getDetailSync(mediaType: String, id: Int): MediaDetail {
+        val key = "${mediaType}_$id"
+        detailCache[key]?.let { return it }
+        bundle.details[key]?.let { return it }
 
         val item = findItem(mediaType, id)
-        val fallbackCast = bundle.details.values.firstOrNull { it.cast.isNotEmpty() }?.cast.orEmpty()
         val isTv = mediaType == "tv"
-        val fallbackSeasons = if (isTv) {
-            listOf(
-                SeasonInfo(1, "Season 1", 8, item?.releaseDate ?: "2024-01-01"),
-                SeasonInfo(2, "Season 2", 8, "2025-01-01")
-            )
-        } else emptyList()
-
-        val fallbackEpisodes = if (isTv) {
-            val baseBackdrop = item?.backdrop.orEmpty()
-            (1..8).map { ep ->
-                EpisodeInfo(
-                    id = id * 100 + ep,
-                    seasonNumber = 1,
-                    episodeNumber = ep,
-                    name = when (ep) {
-                        1 -> "Pilot"
-                        2 -> "The Turning Point"
-                        3 -> "Shadows & Signals"
-                        4 -> "Crossroads"
-                        5 -> "Unraveling"
-                        6 -> "The Reckoning"
-                        7 -> "Before the Storm"
-                        else -> "Season Finale"
-                    },
-                    overview = item?.description?.ifBlank {
-                        "A pivotal chapter unfolds as tensions escalate and hidden motives come to light."
-                    } ?: "A pivotal chapter unfolds as tensions escalate and hidden motives come to light.",
-                    runtime = 46 + (ep % 3) * 4,
-                    airDate = item?.releaseDate ?: "2025-03-0$ep",
-                    still = baseBackdrop
-                )
-            }
-        } else emptyList()
-
         val genreNames = item?.genre?.split(",", "&")
             ?.map { it.trim().removeSuffix(" movies").removeSuffix(" TV") }
             ?.filter { it.isNotBlank() && it != "Movie" && it != "TV series" }
             ?.takeIf { it.isNotEmpty() }
-            ?: if (isTv) listOf("Drama", "Mystery") else listOf("Action", "Adventure")
+            ?: emptyList()
 
         return MediaDetail(
             id = id,
             mediaType = mediaType,
-            title = item?.title ?: "Untitled",
-            tagline = if (isTv) "Every episode pulls you deeper." else "A quiet place for loud stories.",
-            overview = item?.description?.ifBlank {
-                "Stream in high definition on Grim with instant resume, custom lists, and multi-server playback."
-            } ?: "Stream in high definition on Grim.",
-            year = item?.year ?: "2026",
-            releaseDate = item?.releaseDate ?: "",
-            rating = item?.rating ?: 7.8,
-            runtime = if (isTv) 48 else 124,
+            title = item?.title ?: "Loading...",
+            tagline = "",
+            overview = item?.description.orEmpty(),
+            year = item?.year.orEmpty(),
+            releaseDate = item?.releaseDate.orEmpty(),
+            rating = item?.rating ?: 0.0,
+            runtime = 0,
             certification = if (isTv) "TV-14" else "PG-13",
             genres = genreNames,
-            backdrop = item?.backdrop ?: "",
-            poster = item?.poster ?: "",
-            cast = fallbackCast.take(8),
-            seasons = fallbackSeasons,
-            episodes = fallbackEpisodes
+            backdrop = item?.backdrop.orEmpty(),
+            poster = item?.poster.orEmpty(),
+            cast = emptyList(),
+            seasons = if (isTv) listOf(SeasonInfo(1, "Season 1", 0)) else emptyList(),
+            episodes = emptyList(),
+            recommendations = getLocalRecommendations(mediaType, id)
         )
     }
 
-    fun getRecommendations(mediaType: String, excludeId: Int): List<MediaItem> {
+    suspend fun loadDetailLive(mediaType: String, id: Int): MediaDetail {
+        val key = "${mediaType}_$id"
+        detailCache[key]?.let { return it }
+
+        val live = api.fetchMediaDetail(mediaType, id)
+        if (live != null) {
+            val recs = live.recommendations.ifEmpty { getLocalRecommendations(mediaType, id) }
+            val enriched = live.copy(recommendations = recs)
+            detailCache[key] = enriched
+            rememberItems(recs)
+            rememberItem(
+                MediaItem(
+                    id = enriched.id,
+                    title = enriched.title,
+                    year = enriched.year,
+                    releaseDate = enriched.releaseDate,
+                    rating = enriched.rating,
+                    backdrop = enriched.backdrop,
+                    poster = enriched.poster,
+                    mediaType = enriched.mediaType,
+                    description = enriched.overview
+                )
+            )
+            if (enriched.episodes.isNotEmpty()) {
+                val sNum = enriched.episodes.first().seasonNumber
+                seasonCache["${id}_$sNum"] = enriched.episodes
+            }
+            return enriched
+        }
+
+        // Fall back to bundled detail if offline
+        return getDetailSync(mediaType, id)
+    }
+
+    suspend fun loadSeasonEpisodesLive(tvId: Int, seasonNumber: Int): List<EpisodeInfo> {
+        val key = "${tvId}_$seasonNumber"
+        seasonCache[key]?.let { return it }
+
+        val live = api.fetchSeasonEpisodes(tvId, seasonNumber)
+        if (!live.isNullOrEmpty()) {
+            seasonCache[key] = live
+            return live
+        }
+
+        val fallbackDetail = bundle.details["tv_$tvId"]
+        return fallbackDetail?.episodes?.filter { it.seasonNumber == seasonNumber }.orEmpty()
+    }
+
+    fun getLocalRecommendations(mediaType: String, excludeId: Int): List<MediaItem> {
         val pool = if (mediaType == "tv") {
             bundle.popularTv + bundle.featuredTv + bundle.discoverTv
         } else {
@@ -123,52 +164,44 @@ class CatalogRepository(private val context: Context) {
         return pool.distinctBy { it.key }.filter { it.id != excludeId }.take(12)
     }
 
-    fun getPerson(id: Int): PersonDetail {
-        val exact = bundle.people[id.toString()]
-        if (exact != null) return exact
-
-        // Look up cast member across details to synthesize a real profile
-        val castMatch = bundle.details.values.flatMap { it.cast }.firstOrNull { it.id == id }
-        val known = allItems.take(10).map {
-            PersonCredit(
-                id = it.id,
-                mediaType = it.mediaType,
-                title = it.title,
-                year = it.year,
-                rating = it.rating,
-                poster = it.poster,
-                backdrop = it.backdrop,
-                role = castMatch?.character?.ifBlank { "Starring" } ?: "Starring"
-            )
-        }
+    fun getPersonSync(id: Int): PersonDetail {
+        personCache[id]?.let { return it }
+        bundle.people[id.toString()]?.let { return it }
+        val castMatch = (detailCache.values + bundle.details.values)
+            .flatMap { it.cast }
+            .firstOrNull { it.id == id }
         return PersonDetail(
             id = id,
-            name = castMatch?.name ?: "Featured Cast",
+            name = castMatch?.name ?: "Loading...",
             department = "Acting",
-            biography = "${castMatch?.name ?: "This artist"} is featured across trending films and series on Grim.",
-            birthday = "1990-05-14",
-            birthplace = "London, England, UK",
-            profile = castMatch?.profile ?: "",
-            credits = known
+            biography = "",
+            profile = castMatch?.profile.orEmpty(),
+            credits = emptyList()
         )
     }
 
-    fun getItemsForGenre(mediaType: String, genreName: String): List<MediaItem> {
-        val lower = genreName.lowercase()
-        val matchingRail = bundle.genreRails.firstOrNull {
-            it.mediaType == mediaType && (it.title.lowercase().contains(lower) || it.slug.lowercase().contains(lower))
+    suspend fun loadPersonLive(id: Int): PersonDetail {
+        personCache[id]?.let { return it }
+        val live = api.fetchPersonDetail(id)
+        if (live != null) {
+            personCache[id] = live
+            return live
         }
-        val base = matchingRail?.items.orEmpty()
-        val extras = allItems.filter {
-            it.mediaType == mediaType && (it.genre.lowercase().contains(lower) || base.isEmpty())
-        }
-        return (base + extras).distinctBy { it.key }.take(30)
+        return getPersonSync(id)
     }
 
-    fun search(query: String): Pair<List<MediaItem>, List<PersonDetail>> {
+    suspend fun searchLive(query: String): Pair<List<MediaItem>, List<PersonDetail>> {
+        val live = api.fetchSearch(query)
+        if (live != null) {
+            rememberItems(live.first)
+            return live
+        }
+        return searchLocal(query)
+    }
+
+    fun searchLocal(query: String): Pair<List<MediaItem>, List<PersonDetail>> {
         val q = query.trim().lowercase()
         if (q.length < 2) return emptyList<MediaItem>() to emptyList()
-
         val matchedItems = allItems.filter {
             it.title.lowercase().contains(q) ||
                 it.genre.lowercase().contains(q) ||
@@ -183,35 +216,30 @@ class CatalogRepository(private val context: Context) {
             for (d in bundle.details.values) {
                 for (c in d.cast) {
                     if (c.name.lowercase().contains(q) && none { it.id == c.id }) {
-                        add(
-                            PersonDetail(
-                                id = c.id,
-                                name = c.name,
-                                department = "Acting",
-                                profile = c.profile,
-                                credits = listOf(
-                                    PersonCredit(
-                                        id = d.id,
-                                        mediaType = d.mediaType,
-                                        title = d.title,
-                                        year = d.year,
-                                        rating = d.rating,
-                                        poster = d.poster,
-                                        backdrop = d.backdrop,
-                                        role = c.character
-                                    )
-                                )
-                            )
-                        )
+                        add(PersonDetail(id = c.id, name = c.name, department = "Acting", profile = c.profile))
                     }
                 }
             }
         }.take(6)
-
         return matchedItems to matchedPeople
     }
 
-    fun filterDiscover(filters: DiscoverFilters): List<MediaItem> {
+    suspend fun discoverLive(filters: DiscoverFilters, page: Int = 1): DiscoverPageResult {
+        val live = api.fetchDiscover(filters, page)
+        if (live != null) {
+            rememberItems(live.items)
+            return live
+        }
+        val local = filterDiscoverLocal(filters)
+        return DiscoverPageResult(
+            items = if (page == 1) local else emptyList(),
+            page = page,
+            totalPages = 1,
+            totalResults = local.size
+        )
+    }
+
+    fun filterDiscoverLocal(filters: DiscoverFilters): List<MediaItem> {
         val pool = allItems.filter { it.mediaType == filters.mediaType }
         val filtered = pool.filter { item ->
             val genreOk = filters.genre == "All" ||
@@ -232,12 +260,12 @@ class CatalogRepository(private val context: Context) {
                 "2000s" -> yearInt in 2000..2009
                 "1990s" -> yearInt in 1990..1999
                 "1980s" -> yearInt in 1980..1989
-                "Before 1980" -> yearInt < 1980
+                "1970s" -> yearInt in 1970..1979
+                "Before 1970", "Before 1980" -> yearInt < 1970
                 else -> item.year == filters.year
             }
             genreOk && ratingOk && yearOk
         }
-
         val effective = filtered.ifEmpty { pool }
         return when (filters.sort) {
             "Highest rated" -> effective.sortedByDescending { it.rating }
@@ -248,11 +276,31 @@ class CatalogRepository(private val context: Context) {
         }
     }
 
-    fun getDownloadSources(title: String): List<DownloadSource> = listOf(
-        DownloadSource("$title.2026.1080p.WEB-DL.DDP5.1.H.264", "1080p", "WEB-DL", "2.4 GB", "English 5.1", recommended = true),
-        DownloadSource("$title.2026.2160p.UHD.BluRay.HDR10.HEVC", "4K", "BluRay", "9.8 GB", "English Atmos"),
-        DownloadSource("$title.2026.1080p.BluRay.x264", "1080p", "BluRay", "4.1 GB", "English 5.1"),
-        DownloadSource("$title.2026.720p.WEB-DL.x264", "720p", "WEB-DL", "1.1 GB", "English Stereo"),
-        DownloadSource("$title.2026.480p.WEBRip.x264", "480p", "WEBRip", "580 MB", "English Stereo")
-    )
+    suspend fun loadGenreItemsLive(mediaType: String, genreName: String, page: Int = 1): DiscoverPageResult {
+        val filters = DiscoverFilters(mediaType = mediaType, genre = genreName)
+        val live = api.fetchDiscover(filters, page)
+        if (live != null && live.items.isNotEmpty()) {
+            rememberItems(live.items)
+            return live
+        }
+        val local = getItemsForGenreLocal(mediaType, genreName)
+        return DiscoverPageResult(
+            items = if (page == 1) local else emptyList(),
+            page = page,
+            totalPages = 1,
+            totalResults = local.size
+        )
+    }
+
+    fun getItemsForGenreLocal(mediaType: String, genreName: String): List<MediaItem> {
+        val lower = genreName.lowercase()
+        val matchingRail = bundle.genreRails.firstOrNull {
+            it.mediaType == mediaType && (it.title.lowercase().contains(lower) || it.slug.lowercase().contains(lower))
+        }
+        val base = matchingRail?.items.orEmpty()
+        val extras = allItems.filter {
+            it.mediaType == mediaType && (it.genre.lowercase().contains(lower) || base.isEmpty())
+        }
+        return (base + extras).distinctBy { it.key }.take(30)
+    }
 }

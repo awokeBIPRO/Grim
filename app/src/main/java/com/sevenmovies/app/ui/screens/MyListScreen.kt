@@ -40,6 +40,7 @@ import com.sevenmovies.app.ui.theme.SpaceGroteskFont
 @Composable
 fun MyListScreen(
     allItems: List<MediaItem>,
+    savedItemsMap: Map<String, MediaItem>,
     watchlistKeys: Set<String>,
     customLists: List<CustomList>,
     selectedListId: String,
@@ -60,8 +61,11 @@ fun MyListScreen(
 
     val activeCustomList = customLists.firstOrNull { it.id == selectedListId }
     val activeKeys = activeCustomList?.itemKeys ?: watchlistKeys
-    val displayedItems = remember(allItems, activeKeys) {
-        allItems.filter { it.key in activeKeys }
+    val displayedItems = remember(allItems, savedItemsMap, activeKeys) {
+        val byKey = LinkedHashMap<String, MediaItem>()
+        savedItemsMap.forEach { (k, v) -> byKey[k] = v }
+        allItems.forEach { byKey.putIfAbsent(it.key, it) }
+        activeKeys.mapNotNull { byKey[it] }
     }
 
     Box(

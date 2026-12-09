@@ -11,9 +11,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.sevenmovies.app.data.DiscoverPageResult
 import com.sevenmovies.app.data.MediaItem
 import com.sevenmovies.app.data.PersonCredit
 import com.sevenmovies.app.data.PersonDetail
@@ -36,15 +40,26 @@ import com.sevenmovies.app.ui.theme.DmMonoFont
 import com.sevenmovies.app.ui.theme.ManropeFont
 import com.sevenmovies.app.ui.theme.PageGlowWash
 import com.sevenmovies.app.ui.theme.SevenColors
+import com.sevenmovies.app.ui.theme.ShimmerBox
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
 import com.sevenmovies.app.ui.theme.pressableScale
 
 @Composable
 fun PersonDetailScreen(
-    person: PersonDetail,
+    initialPerson: PersonDetail,
+    onLoadPersonLive: suspend () -> PersonDetail,
     onBack: () -> Unit,
     onCreditClick: (String, Int) -> Unit
 ) {
+    var person by remember(initialPerson.id) { mutableStateOf(initialPerson) }
+    var loading by remember(initialPerson.id) { mutableStateOf(true) }
+
+    LaunchedEffect(initialPerson.id) {
+        loading = true
+        person = onLoadPersonLive()
+        loading = false
+    }
+
     var bioExpanded by remember(person.id) { mutableStateOf(false) }
     val movies = remember(person) { person.credits.filter { it.mediaType == "movie" } }
     val series = remember(person) { person.credits.filter { it.mediaType == "tv" } }
@@ -79,7 +94,6 @@ fun PersonDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.Top
                         ) {
-                            // .pp-photo: 112dp wide, 3:4 aspect ratio on mobile
                             Box(
                                 modifier = Modifier
                                     .width(112.dp)
@@ -136,7 +150,13 @@ fun PersonDetailScreen(
                             }
                         }
 
-                        if (person.biography.isNotBlank()) {
+                        if (loading && person.biography.isBlank()) {
+                            LinearProgressIndicator(
+                                color = SevenColors.Paper,
+                                trackColor = SevenColors.Surface2,
+                                modifier = Modifier.fillMaxWidth().height(2.dp)
+                            )
+                        } else if (person.biography.isNotBlank()) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = person.biography,
@@ -248,7 +268,7 @@ private fun CreditRailSection(
                     Text(
                         text = meta,
                         fontFamily = DmMonoFont,
-                        fontSize = 10.sp,
+                        fontSize = 10.5.sp,
                         color = SevenColors.Muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -263,8 +283,9 @@ private fun CreditRailSection(
 fun GenreHubScreen(
     mediaType: String,
     genreName: String,
-    items: List<MediaItem>,
+    initialItems: List<MediaItem>,
     watchlistKeys: Set<String>,
+    onLoadGenrePage: suspend (Int) -> DiscoverPageResult,
     onBack: () -> Unit,
     onItemClick: (MediaItem) -> Unit,
     onWatchlistClick: (MediaItem) -> Unit,
@@ -273,9 +294,47 @@ fun GenreHubScreen(
     val isTv = mediaType == "tv"
     val heading = if (isTv) "$genreName TV Shows" else "$genreName Movies"
     val moreGenres = if (isTv) {
-        listOf("Crime", "Drama", "Mystery", "Comedy", "Sci-Fi", "Animation")
+        listOf("Crime", "Drama", "Mystery", "Comedy", "Sci-Fi & Fantasy", "Animation")
     } else {
-        listOf("Action", "Adventure", "Comedy", "Drama", "Sci-Fi", "Horror", "Crime", "Family")
+        listOf("Action", "Adventure", "Comedy", "Drama", "Science Fiction", "Horror", "Crime", "Family")
+    }
+
+    var items by remember(mediaType, genreName) { mutableStateOf(initialItems) }
+    var page by remember(mediaType, genreName) { mutableIntStateOf(1) }
+    var totalPages by remember(mediaType, genreName) { mutableIntStateOf(1) }
+    var loading by remember(mediaType, genreName) { mutableStateOf(true) }
+    var loadingMore by remember(mediaType, genreName) { mutableStateOf(false) }
+
+    LaunchedEffect(mediaType, genreName) {
+        loading = true
+        val res = onLoadGenrePage(1)
+        if (res.items.isNotEmpty()) {
+            items = res.items
+            page = res.page
+            totalPages = res.totalPages
+        }
+        loading = false
+    }
+
+    val gridState = rememberLazyGridState()
+    val shouldLoadMore by remember(items.size, page, totalPages, loading, loadingMore) {
+        derivedStateOf {
+            if (loading || loadingMore || page >= totalPages || items.isEmpty()) return@derivedStateOf false
+            val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisible >= items.size - 6
+        }
+    }
+    LaunchedEffect(shouldLoadMore) {
+        if (shouldLoadMore) {
+            loadingMore = true
+            val res = onLoadGenrePage(page + 1)
+            if (res.items.isNotEmpty()) {
+                items = (items + res.items).distinctBy { it.key }
+                page = res.page
+                totalPages = res.totalPages
+            }
+            loadingMore = false
+        }
     }
 
     Box(
@@ -284,8 +343,8 @@ fun GenreHubScreen(
             .background(SevenColors.Bg)
     ) {
         PageGlowWash(
-            primaryColor = Color(0xFF283A4E),
-            secondaryColor = Color(0xFF3A2A48),
+            primaryColor = Color(0xFF283546),
+            secondaryColor = Color(0xFF31253B),
             height = 280.dp
         )
 
@@ -293,10 +352,11 @@ fun GenreHubScreen(
             SubPageTopBar(
                 onBack = onBack,
                 title = heading,
-                subtitle = "HOME › ${if (isTv) "TV SHOWS" else "MOVIES"} › ${genreName.uppercase()}"
+                subtitle = "Home › ${if (isTv) "TV Shows" else "Movies"} › $genreName"
             )
 
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(3),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 56.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -310,42 +370,62 @@ fun GenreHubScreen(
                             fontFamily = SpaceGroteskFont,
                             fontWeight = FontWeight.Medium,
                             fontSize = 30.sp,
-                            lineHeight = 28.5.sp,
                             letterSpacing = (-0.075).em,
                             color = SevenColors.Paper
                         )
                         val firstTitle = items.firstOrNull()?.title ?: "top picks"
                         val lastTitle = items.lastOrNull()?.title ?: "cult classics"
                         Text(
-                            text = "Stream ${items.size} ${genreName.lowercase()} ${if (isTv) "TV shows" else "movies"} in HD, from $firstTitle to $lastTitle.",
+                            text = "Stream ${genreName.lowercase()} ${if (isTv) "TV shows" else "movies"} in HD, from $firstTitle to $lastTitle.",
                             fontFamily = ManropeFont,
                             fontSize = 13.5.sp,
-                            lineHeight = 21.sp,
                             color = SevenColors.Ink2
                         )
                     }
                 }
 
-                items(items, key = { "hub_${it.key}" }) { item ->
-                    MediaPosterCard(
-                        item = item,
-                        isSaved = item.key in watchlistKeys,
-                        onClick = { onItemClick(item) },
-                        onWatchlistClick = { onWatchlistClick(item) }
-                    )
+                if (loading && items.isEmpty()) {
+                    items(12) {
+                        ShimmerBox(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(2f / 3f)
+                                .clip(RoundedCornerShape(12.dp))
+                        )
+                    }
+                } else {
+                    items(items, key = { "hub_${it.key}" }) { item ->
+                        MediaPosterCard(
+                            item = item,
+                            isSaved = item.key in watchlistKeys,
+                            onClick = { onItemClick(item) },
+                            onWatchlistClick = { onWatchlistClick(item) }
+                        )
+                    }
+                }
+
+                if (loadingMore) {
+                    item(span = { GridItemSpan(3) }) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 18.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = SevenColors.Paper,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
                 }
 
                 item(span = { GridItemSpan(3) }) {
                     Column(
                         modifier = Modifier.padding(top = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(SevenColors.Hairline)
-                        )
                         Text(
                             text = if (isTv) "MORE TV GENRES" else "MORE MOVIE GENRES",
                             fontFamily = DmMonoFont,
@@ -363,7 +443,7 @@ fun GenreHubScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
-                                        .background(SevenColors.Surface1)
+                                        .background(SevenColors.Surface2)
                                         .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
                                         .clickable { onSelectOtherGenre(mediaType, g) }
                                         .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -371,9 +451,8 @@ fun GenreHubScreen(
                                     Text(
                                         text = g,
                                         fontFamily = ManropeFont,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 13.sp,
-                                        color = SevenColors.Ink2
+                                        fontSize = 12.5.sp,
+                                        color = SevenColors.Paper
                                     )
                                 }
                             }

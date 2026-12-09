@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.sevenmovies.app.data.*
@@ -36,6 +37,7 @@ import com.sevenmovies.app.ui.theme.DmMonoFont
 import com.sevenmovies.app.ui.theme.ManropeFont
 import com.sevenmovies.app.ui.theme.SevenColors
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
+import com.sevenmovies.app.ui.theme.pressableScale
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,13 +109,13 @@ fun MediaDetailScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 64.dp)
         ) {
-            // Hero Backdrop + Facts + Actions (.dp-hero)
+            // Hero Backdrop + Facts + Genres (.dp-hero)
             item(key = "dp_hero") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(480.dp)
-                        .background(SevenColors.HeroBg)
+                        .height(520.dp)
+                        .background(SevenColors.Surface1)
                 ) {
                     AsyncImage(
                         model = detail.backdrop.ifBlank { detail.poster },
@@ -121,14 +123,15 @@ fun MediaDetailScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
+                    // Mobile .dp-hero-shade multi-stop gradient
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to Color(0x99050507),
-                                    0.35f to Color(0x33050507),
-                                    0.68f to Color(0xCC0F0F10),
+                                    0.0f to Color(0x8008080A),
+                                    0.30f to Color(0x2608080A),
+                                    0.62f to Color(0xD108080A),
                                     1.0f to SevenColors.Bg
                                 )
                             )
@@ -138,20 +141,20 @@ fun MediaDetailScreen(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
                             text = detail.title,
                             fontFamily = SpaceGroteskFont,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 34.sp,
-                            lineHeight = 35.sp,
-                            letterSpacing = (-1.4).sp,
+                            fontSize = 40.sp,
+                            lineHeight = 36.sp,
+                            letterSpacing = (-0.075).em,
                             color = SevenColors.Paper
                         )
 
-                        // Metadata Row: ★ rating · year · runtime / seasons · Certification badge
+                        // .dp-facts: ★ rating · year · runtime / seasons · cert badge
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -170,67 +173,68 @@ fun MediaDetailScreen(
                                     Text(
                                         text = String.format(Locale.US, "%.1f", detail.rating),
                                         fontFamily = DmMonoFont,
-                                        fontSize = 12.sp,
+                                        fontSize = 12.5.sp,
                                         color = SevenColors.Paper
                                     )
                                 }
                                 MetaDot()
                             }
                             if (detail.year.isNotBlank()) {
-                                Text(detail.year, fontFamily = DmMonoFont, fontSize = 12.sp, color = SevenColors.Ink2)
+                                Text(detail.year, fontFamily = DmMonoFont, fontSize = 12.5.sp, color = SevenColors.Ink2)
                                 MetaDot()
                             }
                             if (isTv && detail.seasons.isNotEmpty()) {
                                 Text(
                                     text = "${detail.seasons.size} ${if (detail.seasons.size == 1) "season" else "seasons"}",
                                     fontFamily = DmMonoFont,
-                                    fontSize = 12.sp,
+                                    fontSize = 12.5.sp,
                                     color = SevenColors.Ink2
                                 )
-                                MetaDot()
+                                if (detail.certification.isNotBlank()) MetaDot()
                             } else if (detail.runtime > 0) {
                                 val hrs = detail.runtime / 60
                                 val mins = detail.runtime % 60
                                 val rt = if (hrs > 0) "${hrs}h ${mins}m" else "${mins}m"
-                                Text(rt, fontFamily = DmMonoFont, fontSize = 12.sp, color = SevenColors.Ink2)
-                                MetaDot()
+                                Text(rt, fontFamily = DmMonoFont, fontSize = 12.5.sp, color = SevenColors.Ink2)
+                                if (detail.certification.isNotBlank()) MetaDot()
                             }
                             if (detail.certification.isNotBlank()) {
                                 Box(
                                     modifier = Modifier
+                                        .height(20.dp)
                                         .clip(RoundedCornerShape(4.dp))
-                                        .border(1.dp, SevenColors.HairlineStrong, RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .background(Color(0x38000000))
+                                        .border(1.dp, Color(0x94F3F0EA), RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 6.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = detail.certification,
-                                        fontFamily = DmMonoFont,
-                                        fontSize = 10.sp,
+                                        fontFamily = ManropeFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp,
                                         color = SevenColors.Paper
                                     )
                                 }
                             }
                         }
 
-                        // Genre links
+                        // .dp-genres dot-separated clickable links
                         if (detail.genres.isNotEmpty()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                detail.genres.take(4).forEach { genre ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(SevenColors.SecondaryBtnBg)
-                                            .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
-                                            .clickable { onGenreClick(genre) }
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    ) {
-                                        Text(
-                                            text = genre,
-                                            fontFamily = ManropeFont,
-                                            fontSize = 11.5.sp,
-                                            color = SevenColors.Paper
-                                        )
-                                    }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                detail.genres.take(4).forEachIndexed { idx, genre ->
+                                    if (idx > 0) MetaDot()
+                                    Text(
+                                        text = genre,
+                                        fontFamily = ManropeFont,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        color = SevenColors.Ink2,
+                                        modifier = Modifier.clickable { onGenreClick(genre) }
+                                    )
                                 }
                             }
                         }
@@ -250,24 +254,25 @@ fun MediaDetailScreen(
                         Text(
                             text = detail.overview,
                             fontFamily = ManropeFont,
-                            fontSize = 14.sp,
-                            lineHeight = 22.sp,
+                            fontSize = 13.sp,
+                            lineHeight = 20.5.sp,
                             color = SevenColors.Ink2
                         )
                     }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Primary Play button
+                        // Primary Play button (42dp height, flex-1)
                         Row(
                             modifier = Modifier
                                 .weight(1f)
+                                .height(42.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(SevenColors.Paper)
-                                .clickable { onPlay(if (isTv) selectedSeason else null, if (isTv) 1 else null) }
-                                .padding(horizontal = 20.dp, vertical = 13.dp),
+                                .pressableScale(0.97f) { onPlay(if (isTv) selectedSeason else null, if (isTv) 1 else null) }
+                                .padding(horizontal = 22.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -275,19 +280,19 @@ fun MediaDetailScreen(
                                 imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = null,
                                 tint = SevenColors.OnPaper,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (isTv) "Play S${selectedSeason} E1" else "Play",
                                 fontFamily = ManropeFont,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
                                 color = SevenColors.OnPaper
                             )
                         }
 
-                        // Watchlist icon button
+                        // Watchlist icon button (42dp circle)
                         CircleActionButton(
                             icon = if (isSaved) Icons.Rounded.Check else Icons.Rounded.Add,
                             contentDescription = "Watchlist",
@@ -295,14 +300,14 @@ fun MediaDetailScreen(
                             onClick = onToggleWatchlist
                         )
 
-                        // Share icon button
+                        // Share icon button (42dp circle)
                         CircleActionButton(
                             icon = Icons.Outlined.Share,
                             contentDescription = "Share",
                             onClick = onShare
                         )
 
-                        // Download icon button
+                        // Download icon button (42dp circle)
                         CircleActionButton(
                             icon = Icons.Outlined.Download,
                             contentDescription = "Download",
@@ -310,40 +315,6 @@ fun MediaDetailScreen(
                                 downloadLabel = detail.title
                                 showDownloadSheet = true
                             }
-                        )
-                    }
-
-                    // Compact Domain Banner (matching detail page banner)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(SevenColors.Surface2)
-                            .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "OFFICIAL DOMAINS",
-                                fontFamily = DmMonoFont,
-                                fontSize = 10.sp,
-                                letterSpacing = 1.4.sp,
-                                color = SevenColors.Warn
-                            )
-                            Text(
-                                text = "Bookmark 7domains.fans for always-working mirrors.",
-                                fontFamily = ManropeFont,
-                                fontSize = 12.sp,
-                                color = SevenColors.Ink2
-                            )
-                        }
-                        Text(
-                            text = "7domains.fans",
-                            fontFamily = DmMonoFont,
-                            fontSize = 11.sp,
-                            color = SevenColors.Paper
                         )
                     }
                 }
@@ -355,9 +326,16 @@ fun MediaDetailScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
+                            .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(SevenColors.Hairline)
+                        )
+                        Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -367,8 +345,9 @@ fun MediaDetailScreen(
                                 Text(
                                     text = "Episodes",
                                     fontFamily = SpaceGroteskFont,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 19.sp,
+                                    letterSpacing = (-0.02).em,
                                     color = SevenColors.Paper
                                 )
                                 Text(
@@ -383,11 +362,12 @@ fun MediaDetailScreen(
                             Box {
                                 Row(
                                     modifier = Modifier
+                                        .height(38.dp)
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(SevenColors.Surface2)
                                         .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
                                         .clickable { seasonDropdownExpanded = true }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                        .padding(horizontal = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -395,8 +375,8 @@ fun MediaDetailScreen(
                                         text = detail.seasons.firstOrNull { it.seasonNumber == selectedSeason }?.name
                                             ?: "Season $selectedSeason",
                                         fontFamily = ManropeFont,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.5.sp,
                                         color = SevenColors.Paper
                                     )
                                     Icon(
@@ -431,7 +411,6 @@ fun MediaDetailScreen(
                             }
                         }
 
-                        // Episode search + sort when season has many episodes
                         if (seasonEpisodes.size > 6 || episodeQuery.isNotBlank()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -489,39 +468,48 @@ fun MediaDetailScreen(
                 }
             }
 
-            // Cast Rail (.cast-rail)
+            // Cast Rail (.cast-rail: 104dp wide, 3:4 portrait aspect ratio)
             if (detail.cast.isNotEmpty()) {
                 item(key = "dp_cast") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .height(1.dp)
+                                .background(SevenColors.Hairline)
+                        )
                         Text(
                             text = "Cast",
                             fontFamily = SpaceGroteskFont,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                            letterSpacing = (-0.02).em,
                             color = SevenColors.Paper,
                             modifier = Modifier.padding(horizontal = 20.dp)
                         )
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             items(detail.cast, key = { "cast_${it.id}_${it.name}" }) { member ->
                                 Column(
                                     modifier = Modifier
-                                        .width(96.dp)
-                                        .clickable { onCastClick(member.id) },
+                                        .width(104.dp)
+                                        .pressableScale(0.96f) { onCastClick(member.id) },
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(96.dp)
+                                            .width(104.dp)
+                                            .aspectRatio(3f / 4f)
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(SevenColors.Surface2)
+                                            .background(SevenColors.Surface1)
                                             .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -544,9 +532,9 @@ fun MediaDetailScreen(
                                     }
                                     Text(
                                         text = member.name,
-                                        fontFamily = SpaceGroteskFont,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 12.5.sp,
+                                        fontFamily = ManropeFont,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
                                         color = SevenColors.Paper,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -555,8 +543,8 @@ fun MediaDetailScreen(
                                         Text(
                                             text = member.character,
                                             fontFamily = ManropeFont,
-                                            fontSize = 11.sp,
-                                            color = SevenColors.Muted,
+                                            fontSize = 11.5.sp,
+                                            color = Color(0xFF8F8B93),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -568,35 +556,49 @@ fun MediaDetailScreen(
                 }
             }
 
-            // More like this (.rel-grid)
+            // More like this (.rel-grid: 3-column poster grid matching mobile CSS)
             if (recommendations.isNotEmpty()) {
                 item(key = "dp_more") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(top = 28.dp, start = 20.dp, end = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(SevenColors.Hairline)
+                        )
                         Text(
                             text = "More like this",
                             fontFamily = SpaceGroteskFont,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 20.sp,
-                            color = SevenColors.Paper,
-                            modifier = Modifier.padding(horizontal = 20.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                            letterSpacing = (-0.02).em,
+                            color = SevenColors.Paper
                         )
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(recommendations, key = { "rec_${it.key}" }) { item ->
-                                MediaPosterCard(
-                                    item = item,
-                                    isSaved = item.key in watchlistKeys,
-                                    onClick = { onRecommendationClick(item) },
-                                    onWatchlistClick = { onRecommendationWatchlist(item) },
-                                    cardWidth = 128.dp
-                                )
+                        val rows = remember(recommendations) { recommendations.take(12).chunked(3) }
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            rows.forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    rowItems.forEach { item ->
+                                        MediaPosterCard(
+                                            item = item,
+                                            isSaved = item.key in watchlistKeys,
+                                            onClick = { onRecommendationClick(item) },
+                                            onWatchlistClick = { onRecommendationWatchlist(item) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    repeat(3 - rowItems.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
                     }
@@ -612,7 +614,7 @@ fun MediaDetailScreen(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(SevenColors.SecondaryBtnBg)
+                        .background(SevenColors.Glass)
                         .border(1.dp, SevenColors.SecondaryBtnBorder, CircleShape)
                         .clickable { trailerMuted = !trailerMuted },
                     contentAlignment = Alignment.Center
@@ -629,11 +631,12 @@ fun MediaDetailScreen(
         )
     }
 
-    // Download Modal Bottom Sheet (.dl-layer)
+    // Download Modal Bottom Sheet (.dl-layer, 22dp top corners)
     if (showDownloadSheet) {
         ModalBottomSheet(
             onDismissRequest = { showDownloadSheet = false },
             containerColor = SevenColors.SheetBg,
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
             dragHandle = { BottomSheetDefaults.DragHandle(color = SevenColors.HairlineStrong) }
         ) {
             Column(
@@ -647,7 +650,7 @@ fun MediaDetailScreen(
                     text = "DOWNLOAD",
                     fontFamily = DmMonoFont,
                     fontSize = 11.sp,
-                    letterSpacing = 1.6.sp,
+                    letterSpacing = 0.16.em,
                     color = SevenColors.Muted
                 )
                 Text(
@@ -655,6 +658,7 @@ fun MediaDetailScreen(
                     fontFamily = SpaceGroteskFont,
                     fontWeight = FontWeight.Medium,
                     fontSize = 20.sp,
+                    letterSpacing = (-0.03).em,
                     color = SevenColors.Paper
                 )
 
@@ -669,7 +673,7 @@ fun MediaDetailScreen(
                                 if (src.recommended) SevenColors.HairlineStrong else SevenColors.Hairline,
                                 RoundedCornerShape(12.dp)
                             )
-                            .clickable {
+                            .pressableScale(0.98f) {
                                 showDownloadSheet = false
                                 onDownloadSelected(src)
                             }
@@ -744,22 +748,22 @@ private fun CircleActionButton(
 ) {
     Box(
         modifier = Modifier
-            .size(46.dp)
+            .size(42.dp)
             .clip(CircleShape)
-            .background(if (active) SevenColors.Paper else SevenColors.SecondaryBtnBg)
+            .background(if (active) SevenColors.Accent else SevenColors.SecondaryBtnBg)
             .border(
                 1.dp,
-                if (active) SevenColors.Paper else SevenColors.SecondaryBtnBorder,
+                if (active) SevenColors.Accent else SevenColors.SecondaryBtnBorder,
                 CircleShape
             )
-            .clickable(onClick = onClick),
+            .pressableScale(0.94f, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = if (active) SevenColors.OnPaper else SevenColors.Paper,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(19.dp)
         )
     }
 }
@@ -783,11 +787,11 @@ private fun EpisodeCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .padding(horizontal = 20.dp, vertical = 5.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(SevenColors.Surface1)
             .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp))
-            .clickable(onClick = onPlay)
+            .pressableScale(0.985f, onClick = onPlay)
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top
@@ -878,7 +882,7 @@ private fun EpisodeCard(
                     text = episode.overview,
                     fontFamily = ManropeFont,
                     fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    lineHeight = 16.5.sp,
                     color = SevenColors.Muted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis

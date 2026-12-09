@@ -1,6 +1,9 @@
 package com.sevenmovies.app.ui.components
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,13 +28,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.sevenmovies.app.data.ContinueWatchingEntry
@@ -39,9 +46,14 @@ import com.sevenmovies.app.data.MediaItem
 import com.sevenmovies.app.ui.theme.DmMonoFont
 import com.sevenmovies.app.ui.theme.ManropeFont
 import com.sevenmovies.app.ui.theme.SevenColors
+import com.sevenmovies.app.ui.theme.SevenEase
+import com.sevenmovies.app.ui.theme.SevenMotion
+import com.sevenmovies.app.ui.theme.ShimmerBox
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
-import kotlinx.coroutines.delay
+import com.sevenmovies.app.ui.theme.pressableScale
 import java.util.Locale
+
+private const val HERO_ADVANCE_MS = 10_000
 
 @Composable
 fun HeroCarousel(
@@ -52,11 +64,19 @@ fun HeroCarousel(
 ) {
     if (items.isEmpty()) return
     var currentIndex by remember(items) { mutableIntStateOf(0) }
+    val dotProgress = remember { Animatable(0f) }
 
+    // 10-second linear progress animation matching .hero-dot[aria-selected="true"]:after
     LaunchedEffect(items, currentIndex) {
+        dotProgress.snapTo(0f)
         if (items.size > 1) {
-            delay(10_000L)
+            dotProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = HERO_ADVANCE_MS, easing = LinearEasing)
+            )
             currentIndex = (currentIndex + 1) % items.size
+        } else {
+            dotProgress.snapTo(1f)
         }
     }
 
@@ -65,12 +85,12 @@ fun HeroCarousel(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(520.dp)
+            .height(580.dp)
             .background(SevenColors.HeroBg)
     ) {
         Crossfade(
             targetState = current,
-            animationSpec = tween(650),
+            animationSpec = tween(durationMillis = 700, easing = SevenEase),
             label = "heroBackdrop"
         ) { item ->
             AsyncImage(
@@ -81,27 +101,41 @@ fun HeroCarousel(
             )
         }
 
-        // Top vignette for brand/ads legibility
+        // Top vignette for Grim wordmark legibility
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(130.dp)
+                .height(140.dp)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0xB8050507), Color.Transparent)
+                        colors = listOf(Color(0xB3050507), Color.Transparent)
                     )
                 )
         )
 
-        // Bottom cinema gradient matching .hero-shade
+        // Horizontal left-edge cinematic shade matching .hero-shade
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0.0f to Color(0xC7050507),
+                        0.55f to Color(0x38050507),
+                        1.0f to Color(0x18050507)
+                    )
+                )
+        )
+
+        // Multi-stop vertical bottom fade into --bg (#0f0f10)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         0.0f to Color.Transparent,
-                        0.38f to Color(0x40050507),
-                        0.68f to Color(0xB8050507),
+                        0.36f to Color(0x28050507),
+                        0.66f to Color(0xB809090B),
+                        0.88f to Color(0xEB0F0F10),
                         1.0f to SevenColors.Bg
                     )
                 )
@@ -111,7 +145,7 @@ fun HeroCarousel(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Rank badge (.hero-badge)
@@ -133,8 +167,9 @@ fun HeroCarousel(
                 Text(
                     text = "#${currentIndex + 1} IN ${if (current.isTv) "SHOWS" else "MOVIES"}",
                     fontFamily = DmMonoFont,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.4.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.14.em,
                     color = SevenColors.Paper
                 )
             }
@@ -147,7 +182,7 @@ fun HeroCarousel(
                     contentScale = ContentScale.Fit,
                     alignment = Alignment.CenterStart,
                     modifier = Modifier
-                        .heightIn(max = 68.dp)
+                        .heightIn(max = 84.dp)
                         .widthIn(max = 260.dp)
                 )
             } else {
@@ -155,9 +190,9 @@ fun HeroCarousel(
                     text = current.title,
                     fontFamily = SpaceGroteskFont,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 36.sp,
+                    fontSize = 40.sp,
                     lineHeight = 36.sp,
-                    letterSpacing = (-1.6).sp,
+                    letterSpacing = (-0.075).em,
                     color = SevenColors.Paper,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -217,20 +252,20 @@ fun HeroCarousel(
                 }
             }
 
-            // 3-line overview
+            // 3-line editorial overview
             if (current.description.isNotBlank()) {
                 Text(
                     text = current.description,
                     fontFamily = ManropeFont,
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp,
-                    color = SevenColors.Ink2,
+                    fontSize = 13.sp,
+                    lineHeight = 19.5.sp,
+                    color = Color(0xFFD8D4D6),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            // Action Buttons + Dots
+            // Action Buttons (.hero-buttons) + Animated 10s Progress Dots (.hero-dots)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -238,14 +273,15 @@ fun HeroCarousel(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Primary Play Button (--paper fill, #111 text)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Primary Play Button (42dp height, --paper fill, #111 text)
                     Row(
                         modifier = Modifier
+                            .height(42.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(SevenColors.Paper)
-                            .clickable { onPlay(current) }
-                            .padding(horizontal = 20.dp, vertical = 11.dp),
+                            .pressableScale(0.96f) { onPlay(current) }
+                            .padding(horizontal = 22.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -258,20 +294,21 @@ fun HeroCarousel(
                         Text(
                             text = "Play",
                             fontFamily = ManropeFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
                             color = SevenColors.OnPaper
                         )
                     }
 
-                    // Secondary More Info Button (glass border)
+                    // Secondary More Info Button (42dp height, glass border)
                     Row(
                         modifier = Modifier
+                            .height(42.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(SevenColors.SecondaryBtnBg)
                             .border(1.dp, SevenColors.SecondaryBtnBorder, RoundedCornerShape(999.dp))
-                            .clickable { onMoreInfo(current) }
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                            .pressableScale(0.96f) { onMoreInfo(current) }
+                            .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -284,27 +321,50 @@ fun HeroCarousel(
                         Text(
                             text = "More info",
                             fontFamily = ManropeFont,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
                             color = SevenColors.Paper
                         )
                     }
                 }
 
-                // Hero pagination dots
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                // Hero pagination dots with animated 10s progress bar inside active dot
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     items.forEachIndexed { idx, _ ->
                         val active = idx == currentIndex
+                        val isPast = idx < currentIndex
+                        val dotWidth by animateDpAsState(
+                            targetValue = if (active) 34.dp else 7.dp,
+                            animationSpec = tween(durationMillis = 300, easing = SevenEase),
+                            label = "heroDotW_$idx"
+                        )
                         Box(
                             modifier = Modifier
-                                .height(4.dp)
-                                .width(if (active) 20.dp else 6.dp)
+                                .height(7.dp)
+                                .width(dotWidth)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(
-                                    if (active) SevenColors.Paper else Color(0x4DFFFFFF)
+                                    when {
+                                        active -> Color(0x6BFFFFFF)
+                                        isPast -> Color.White
+                                        else -> Color(0x6BFFFFFF)
+                                    }
                                 )
                                 .clickable { currentIndex = idx }
-                        )
+                        ) {
+                            if (active) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(dotProgress.value.coerceIn(0f, 1f))
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color.White)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -334,8 +394,8 @@ fun ContinueWatchingRail(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(top = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(
             modifier = Modifier
@@ -348,22 +408,23 @@ fun ContinueWatchingRail(
                 text = "Continue watching",
                 fontFamily = SpaceGroteskFont,
                 fontWeight = FontWeight.Medium,
-                fontSize = 20.sp,
-                letterSpacing = (-0.5).sp,
+                fontSize = 18.sp,
+                letterSpacing = (-0.04).em,
                 color = SevenColors.Paper
             )
             Text(
                 text = "Clear history",
                 fontFamily = ManropeFont,
+                fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
-                color = SevenColors.Muted,
+                color = Color(0xFFA9A5AA),
                 modifier = Modifier.clickable(onClick = onClearAll)
             )
         }
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(entries, key = { it.item.key }) { entry ->
                 ContinueWatchingCard(
@@ -384,108 +445,105 @@ private fun ContinueWatchingCard(
 ) {
     val pct = (entry.progress * 100).toInt().coerceIn(1, 100)
     val sub = if (entry.item.isTv && entry.season != null && entry.episode != null) {
-        "S${entry.season}:E${entry.episode} · $pct%"
+        "S${entry.season} E${entry.episode} · $pct% watched"
     } else {
-        "Movie · $pct%"
+        "Movie · $pct% watched"
     }
+    var loaded by remember(entry.item.key) { mutableStateOf(false) }
 
-    Column(
+    Box(
         modifier = Modifier
-            .width(220.dp)
-            .clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+            .width(256.dp)
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(SevenColors.PosterFallback)
+            .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp))
+            .pressableScale(0.97f, onClick = onClick)
     ) {
+        if (!loaded) {
+            ShimmerBox(modifier = Modifier.fillMaxSize())
+        }
+        AsyncImage(
+            model = entry.item.backdrop.ifBlank { entry.item.poster },
+            contentDescription = entry.item.title,
+            contentScale = ContentScale.Crop,
+            onSuccess = { loaded = true },
+            modifier = Modifier.fillMaxSize()
+        )
+        // .continue-overlay gradient + editorial title/sub inside card
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(SevenColors.PosterFallback)
-                .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp))
-        ) {
-            AsyncImage(
-                model = entry.item.backdrop.ifBlank { entry.item.poster },
-                contentDescription = entry.item.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.5f to Color.Transparent,
-                            1.0f to Color(0xCC000000)
-                        )
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.45f to Color(0x28000000),
+                        0.75f to Color(0x99000000),
+                        1.0f to Color(0xE0000000)
                     )
+                )
+        )
+        // Top-right remove button
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(Color(0x94000000))
+                .border(1.dp, Color(0x52FFFFFF), CircleShape)
+                .clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Remove",
+                tint = Color.White,
+                modifier = Modifier.size(14.dp)
             )
-            // Remove button
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xB3000000))
-                    .clickable(onClick = onRemove),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Remove",
-                    tint = SevenColors.Paper,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-            // Play icon badge
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(Color(0x99000000))
-                    .border(1.dp, Color(0x4DFFFFFF), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = SevenColors.Paper,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            // Progress bar
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(Color(0x38FFFFFF))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(entry.progress.coerceIn(0.05f, 1f))
-                        .background(SevenColors.Paper)
-                )
-            }
         }
-        Text(
-            text = entry.item.title,
-            fontFamily = SpaceGroteskFont,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.5.sp,
-            color = SevenColors.Paper,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = sub,
-            fontFamily = DmMonoFont,
-            fontSize = 11.sp,
-            color = SevenColors.Muted,
-            maxLines = 1
-        )
+        // Bottom overlay copy
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = 13.dp, end = 13.dp, bottom = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = entry.item.title,
+                fontFamily = SpaceGroteskFont,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                letterSpacing = (-0.02).em,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = sub,
+                fontFamily = ManropeFont,
+                fontWeight = FontWeight.Medium,
+                fontSize = 11.sp,
+                color = Color(0xFFB6B2B8),
+                maxLines = 1
+            )
+        }
+        // .continue-bar (3dp progress track at bottom edge)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(Color(0x3DFFFFFF))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(entry.progress.coerceIn(0.05f, 1f))
+                    .background(Color.White)
+            )
+        }
     }
 }
 
@@ -504,8 +562,8 @@ fun MediaRail(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(top = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(
             modifier = Modifier
@@ -519,8 +577,8 @@ fun MediaRail(
                 text = title,
                 fontFamily = SpaceGroteskFont,
                 fontWeight = FontWeight.Medium,
-                fontSize = 20.sp,
-                letterSpacing = (-0.5).sp,
+                fontSize = 18.sp,
+                letterSpacing = (-0.04).em,
                 color = SevenColors.Paper
             )
             if (onHeaderClick != null) {
@@ -528,13 +586,14 @@ fun MediaRail(
                     Text(
                         text = "Explore",
                         fontFamily = DmMonoFont,
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
+                        letterSpacing = 0.08.em,
                         color = SevenColors.Muted
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = SevenColors.Muted,
+                        tint = SevenColors.Accent,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -543,7 +602,7 @@ fun MediaRail(
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             itemsIndexed(items, key = { idx, it -> "${title}_${it.key}_$idx" }) { idx, item ->
                 MediaPosterCard(
@@ -552,7 +611,7 @@ fun MediaRail(
                     rankNumber = if (numbered) idx + 1 else null,
                     onClick = { onItemClick(item) },
                     onWatchlistClick = { onWatchlistClick(item) },
-                    cardWidth = 132.dp
+                    cardWidth = 128.dp
                 )
             }
         }
@@ -569,11 +628,13 @@ fun MediaPosterCard(
     rankNumber: Int? = null,
     cardWidth: Dp? = null
 ) {
+    var imageLoaded by remember(item.cardImage) { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .then(if (cardWidth != null) Modifier.width(cardWidth) else Modifier.fillMaxWidth())
-            .clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+            .pressableScale(0.96f, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box(
             modifier = Modifier
@@ -583,48 +644,66 @@ fun MediaPosterCard(
                 .background(SevenColors.PosterFallback)
                 .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp))
         ) {
+            if (!imageLoaded) {
+                ShimmerBox(modifier = Modifier.fillMaxSize())
+            }
             AsyncImage(
                 model = item.cardImage,
                 contentDescription = item.title,
                 contentScale = ContentScale.Crop,
+                onSuccess = { imageLoaded = true },
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Optional Top 10 rank number (01..10)
+            // Subtle bottom gradient when rank number is shown so editorial numeral pops
             if (rankNumber != null) {
                 Box(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color(0xCC000000))
+                            )
+                        )
+                )
+                Text(
+                    text = String.format(Locale.US, "%02d", rankNumber),
+                    style = TextStyle(
+                        fontFamily = SpaceGroteskFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 30.sp,
+                        lineHeight = 30.sp,
+                        letterSpacing = (-0.06).em,
+                        color = SevenColors.Paper,
+                        shadow = Shadow(
+                            color = Color(0xE6000000),
+                            offset = Offset(0f, 2f),
+                            blurRadius = 10f
+                        )
+                    ),
+                    modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xCC0B0B0D))
-                        .border(1.dp, SevenColors.Hairline, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = String.format(Locale.US, "%02d", rankNumber),
-                        fontFamily = DmMonoFont,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
-                        color = SevenColors.Paper
-                    )
-                }
+                        .padding(start = 8.dp, bottom = 5.dp)
+                )
             }
 
-            // Optional badge ("New release" etc.)
+            // Optional badge ("New release" etc. matching .card-badge)
             if (item.badge.isNotBlank()) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .padding(7.dp)
+                        .clip(RoundedCornerShape(4.dp))
                         .background(SevenColors.BadgeRed)
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .padding(horizontal = 6.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = item.badge,
-                        fontFamily = DmMonoFont,
-                        fontSize = 9.sp,
+                        fontFamily = ManropeFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 9.5.sp,
                         color = Color.White
                     )
                 }
@@ -637,10 +716,10 @@ fun MediaPosterCard(
                     .padding(7.dp)
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(if (isSaved) SevenColors.Paper else Color(0x9E0B0B0D))
+                    .background(if (isSaved) SevenColors.Paper else Color(0x94000000))
                     .border(
                         1.dp,
-                        if (isSaved) SevenColors.Paper else Color(0x33FFFFFF),
+                        if (isSaved) SevenColors.Paper else Color(0x52FFFFFF),
                         CircleShape
                     )
                     .clickable(onClick = onWatchlistClick),
@@ -658,9 +737,10 @@ fun MediaPosterCard(
         Text(
             text = item.title,
             fontFamily = SpaceGroteskFont,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.5.sp,
             lineHeight = 16.sp,
+            letterSpacing = (-0.01).em,
             color = SevenColors.Paper,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -675,29 +755,29 @@ fun MediaPosterCard(
                     imageVector = Icons.Rounded.Star,
                     contentDescription = null,
                     tint = SevenColors.StarYellow,
-                    modifier = Modifier.size(11.dp)
+                    modifier = Modifier.size(10.5.dp)
                 )
                 Text(
                     text = String.format(Locale.US, "%.1f", item.rating),
                     fontFamily = DmMonoFont,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = SevenColors.Ink2
                 )
-                Text("·", fontFamily = DmMonoFont, fontSize = 11.sp, color = SevenColors.Ink3)
+                Text("·", fontFamily = DmMonoFont, fontSize = 10.sp, color = SevenColors.Ink3)
             }
             if (item.year.isNotBlank()) {
                 Text(
                     text = item.year,
                     fontFamily = DmMonoFont,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = SevenColors.Muted
                 )
-                Text("·", fontFamily = DmMonoFont, fontSize = 11.sp, color = SevenColors.Ink3)
+                Text("·", fontFamily = DmMonoFont, fontSize = 10.sp, color = SevenColors.Ink3)
             }
             Text(
                 text = item.typeLabel,
                 fontFamily = DmMonoFont,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 color = SevenColors.Muted
             )
         }

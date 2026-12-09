@@ -31,6 +31,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -40,6 +41,7 @@ import com.sevenmovies.app.ui.components.MediaPosterCard
 import com.sevenmovies.app.ui.components.SevenToggleSwitch
 import com.sevenmovies.app.ui.theme.DmMonoFont
 import com.sevenmovies.app.ui.theme.ManropeFont
+import com.sevenmovies.app.ui.theme.PageGlowWash
 import com.sevenmovies.app.ui.theme.SevenColors
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
 import kotlinx.coroutines.delay
@@ -65,7 +67,7 @@ fun SearchOverlayDialog(
         if (query.trim().length < 2) {
             results = emptyList<MediaItem>() to emptyList()
         } else {
-            delay(200L)
+            delay(180L)
             results = onSearch(query)
         }
     }
@@ -81,18 +83,18 @@ fun SearchOverlayDialog(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Search Header (.search-dialog input)
+            // Big Space Grotesk Search Input (26sp+, matching .search-dialog-head)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Search,
                     contentDescription = null,
-                    tint = SevenColors.Muted,
+                    tint = Color(0x66FFFFFF),
                     modifier = Modifier.size(24.dp)
                 )
                 Box(modifier = Modifier.weight(1f)) {
@@ -100,8 +102,11 @@ fun SearchOverlayDialog(
                         Text(
                             text = "Search movies, shows, people...",
                             fontFamily = SpaceGroteskFont,
-                            fontSize = 22.sp,
-                            color = SevenColors.Ink3
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 26.sp,
+                            letterSpacing = (-0.03).em,
+                            color = Color(0x59FFFFFF),
+                            maxLines = 1
                         )
                     }
                     BasicTextField(
@@ -111,8 +116,9 @@ fun SearchOverlayDialog(
                         textStyle = TextStyle(
                             fontFamily = SpaceGroteskFont,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 22.sp,
-                            color = SevenColors.Paper
+                            fontSize = 26.sp,
+                            letterSpacing = (-0.03).em,
+                            color = Color.White
                         ),
                         cursorBrush = SolidColor(SevenColors.Paper),
                         modifier = Modifier.fillMaxWidth()
@@ -122,7 +128,7 @@ fun SearchOverlayDialog(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Clear",
-                        tint = SevenColors.Muted,
+                        tint = Color(0x8CFFFFFF),
                         modifier = Modifier
                             .size(22.dp)
                             .clickable { query = "" }
@@ -130,17 +136,17 @@ fun SearchOverlayDialog(
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(SevenColors.Surface2)
-                        .border(1.dp, SevenColors.Hairline, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0x0DFFFFFF))
+                        .border(1.dp, SevenColors.Hairline, RoundedCornerShape(6.dp))
                         .clickable(onClick = onDismiss)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "esc",
                         fontFamily = DmMonoFont,
-                        fontSize = 11.sp,
-                        color = SevenColors.Ink2
+                        fontSize = 10.5.sp,
+                        color = Color(0x80FFFFFF)
                     )
                 }
             }
@@ -149,12 +155,12 @@ fun SearchOverlayDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(SevenColors.Hairline)
+                    .background(Color(0x14FFFFFF))
             )
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize()
@@ -171,15 +177,16 @@ fun SearchOverlayDialog(
                                     Text(
                                         text = "RECENT SEARCHES",
                                         fontFamily = DmMonoFont,
-                                        fontSize = 11.sp,
-                                        letterSpacing = 1.6.sp,
-                                        color = SevenColors.Muted
+                                        fontSize = 10.5.sp,
+                                        letterSpacing = 0.16.em,
+                                        color = Color(0x59FFFFFF)
                                     )
                                     Text(
-                                        text = "Clear all",
-                                        fontFamily = ManropeFont,
-                                        fontSize = 12.sp,
-                                        color = SevenColors.Muted,
+                                        text = "CLEAR",
+                                        fontFamily = DmMonoFont,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.14.em,
+                                        color = Color(0x59FFFFFF),
                                         modifier = Modifier.clickable(onClick = onClearRecent)
                                     )
                                 }
@@ -191,18 +198,24 @@ fun SearchOverlayDialog(
                                         Row(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(999.dp))
-                                                .background(SevenColors.Surface2)
-                                                .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
+                                                .background(Color(0x08FFFFFF))
+                                                .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(999.dp))
                                                 .clickable { query = term }
-                                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                                .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Text(term, fontFamily = ManropeFont, fontSize = 12.5.sp, color = SevenColors.Paper)
+                                            Text(
+                                                term,
+                                                fontFamily = SpaceGroteskFont,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 12.sp,
+                                                color = Color(0xA6FFFFFF)
+                                            )
                                             Icon(
                                                 imageVector = Icons.Rounded.Close,
                                                 contentDescription = "Remove",
-                                                tint = SevenColors.Muted,
+                                                tint = Color(0x59FFFFFF),
                                                 modifier = Modifier
                                                     .size(14.dp)
                                                     .clickable { onRemoveRecent(term) }
@@ -218,9 +231,9 @@ fun SearchOverlayDialog(
                         Text(
                             text = "TRENDING NOW",
                             fontFamily = DmMonoFont,
-                            fontSize = 11.sp,
-                            letterSpacing = 1.6.sp,
-                            color = SevenColors.Muted,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.16.em,
+                            color = Color(0x59FFFFFF),
                             modifier = Modifier.padding(top = 6.dp)
                         )
                     }
@@ -244,31 +257,31 @@ fun SearchOverlayDialog(
                                 Text(
                                     text = "PEOPLE",
                                     fontFamily = DmMonoFont,
-                                    fontSize = 11.sp,
-                                    letterSpacing = 1.6.sp,
-                                    color = SevenColors.Muted
+                                    fontSize = 10.5.sp,
+                                    letterSpacing = 0.16.em,
+                                    color = Color(0x59FFFFFF)
                                 )
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(matchedPeople, key = { "sp_${it.id}" }) { person ->
                                         Row(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(999.dp))
-                                                .background(SevenColors.Surface2)
-                                                .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
+                                                .background(Color(0x08FFFFFF))
+                                                .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(999.dp))
                                                 .clickable {
                                                     onSaveRecent(query)
                                                     onDismiss()
                                                     onPersonClick(person.id)
                                                 }
-                                                .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                                                .padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(34.dp)
+                                                    .size(40.dp)
                                                     .clip(CircleShape)
-                                                    .background(SevenColors.PosterFallback),
+                                                    .background(Color(0x14FFFFFF)),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 if (person.profile.isNotBlank()) {
@@ -279,12 +292,12 @@ fun SearchOverlayDialog(
                                                         modifier = Modifier.fillMaxSize()
                                                     )
                                                 } else {
-                                                    Text(person.name.take(1), color = SevenColors.Paper, fontSize = 13.sp)
+                                                    Text(person.name.take(1), color = SevenColors.Muted, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                                 }
                                             }
                                             Column {
-                                                Text(person.name, fontFamily = SpaceGroteskFont, fontSize = 13.sp, color = SevenColors.Paper)
-                                                Text(person.department, fontFamily = DmMonoFont, fontSize = 10.sp, color = SevenColors.Muted)
+                                                Text(person.name, fontFamily = SpaceGroteskFont, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = SevenColors.Paper)
+                                                Text(person.department, fontFamily = ManropeFont, fontSize = 10.5.sp, color = SevenColors.Muted)
                                             }
                                         }
                                     }
@@ -298,12 +311,12 @@ fun SearchOverlayDialog(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 48.dp),
+                                    .padding(vertical = 56.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text("No matches for \"$query\"", fontFamily = SpaceGroteskFont, fontSize = 18.sp, color = SevenColors.Paper)
-                                Text("Try another title, actor, or genre.", fontFamily = ManropeFont, fontSize = 13.sp, color = SevenColors.Muted)
+                                Text("Try another title, actor, or genre.", fontFamily = DmMonoFont, fontSize = 11.sp, color = Color(0x66FFFFFF))
                             }
                         }
                     } else {
@@ -339,24 +352,30 @@ fun ProfilePopoverSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = SevenColors.SheetBg,
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = SevenColors.HairlineStrong) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (session != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0x0DFFFFFF))
+                        .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(16.dp))
+                        .padding(14.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(SevenColors.Paper),
                         contentAlignment = Alignment.Center
@@ -365,16 +384,16 @@ fun ProfilePopoverSheet(
                             text = session.name.take(1).uppercase(),
                             fontFamily = SpaceGroteskFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
+                            fontSize = 17.sp,
                             color = SevenColors.OnPaper
                         )
                     }
                     Column {
-                        Text(session.name, fontFamily = SpaceGroteskFont, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = SevenColors.Paper)
+                        Text(session.name, fontFamily = SpaceGroteskFont, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = SevenColors.Paper)
                         Text(
                             text = if (session.provider == "simkl") "Signed in with Simkl" else session.email,
                             fontFamily = DmMonoFont,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             color = SevenColors.Muted
                         )
                     }
@@ -383,20 +402,20 @@ fun ProfilePopoverSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .background(SevenColors.Paper)
                         .clickable {
                             onDismiss()
                             onSignInClick()
-                        }
-                        .padding(vertical = 13.dp),
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Sign in to sync watchlist",
-                        fontFamily = ManropeFont,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontFamily = SpaceGroteskFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
                         color = SevenColors.OnPaper
                     )
                 }
@@ -406,23 +425,25 @@ fun ProfilePopoverSheet(
                 onDismiss()
                 onSettingsClick()
             }
-            SheetMenuRow(Icons.Outlined.Forum, "Discord", "Join the Grim community") {
+            SheetMenuRow(Icons.Outlined.Forum, "Discord", "Join the Grim community", iconTint = Color(0xFF8C9EFF)) {
                 onDismiss()
                 onCommunityClick("Discord")
             }
-            SheetMenuRow(Icons.Outlined.Send, "Telegram", "Announcements & mirrors") {
+            SheetMenuRow(Icons.Outlined.Send, "Telegram", "Announcements & updates", iconTint = Color(0xFF6FC3F0)) {
                 onDismiss()
                 onCommunityClick("Telegram")
             }
 
             if (session != null) {
+                Spacer(Modifier.height(2.dp))
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SevenColors.Hairline))
-                SheetMenuRow(Icons.Outlined.Logout, "Sign out", null, tint = SevenColors.BadRed) {
+                Spacer(Modifier.height(2.dp))
+                SheetMenuRow(Icons.Outlined.Logout, "Sign out", null, tint = Color(0xFFF28B8B), iconTint = Color(0xFFF28B8B)) {
                     onSignOutClick()
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
         }
     }
 }
@@ -432,23 +453,24 @@ private fun SheetMenuRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String?,
-    tint: Color = SevenColors.Paper,
+    tint: Color = Color(0xFFDDD9DD),
+    iconTint: Color = Color(0xFFA8A4AE),
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(SevenColors.Surface2)
-            .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0x0BFFFFFF))
+            .border(1.dp, Color(0x12FFFFFF), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 15.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(19.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = tint)
+            Text(title, fontFamily = SpaceGroteskFont, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, color = tint)
             if (subtitle != null) {
                 Text(subtitle, fontFamily = ManropeFont, fontSize = 12.sp, color = SevenColors.Muted)
             }
@@ -469,228 +491,275 @@ fun SettingsDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(SevenColors.Bg)
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Settings",
-                    fontFamily = SpaceGroteskFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 26.sp,
-                    color = SevenColors.Paper
-                )
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(SevenColors.Surface2)
-                        .border(1.dp, SevenColors.Hairline, CircleShape)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = SevenColors.Paper, modifier = Modifier.size(18.dp))
-                }
-            }
+            PageGlowWash(
+                primaryColor = Color(0xFF33303B),
+                secondaryColor = Color(0xFF1F2733),
+                height = 260.dp
+            )
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
             ) {
-                SettingsSection("PLAYBACK") {
-                    SettingsToggleRow(
-                        title = "Autoplay next episode",
-                        subtitle = "Automatically advance to the next episode when credits roll",
-                        checked = settings.autoNextEpisode,
-                        onCheckedChange = { v -> onUpdateSettings { it.copy(autoNextEpisode = v) } }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Settings",
+                        fontFamily = SpaceGroteskFont,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 30.sp,
+                        letterSpacing = (-0.05).em,
+                        color = SevenColors.Paper
                     )
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x0DFFFFFF))
+                            .border(1.dp, Color(0x1AFFFFFF), CircleShape)
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Quality", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.Paper)
-                            Text("Preferred streaming resolution", fontFamily = ManropeFont, fontSize = 12.sp, color = SevenColors.Muted)
-                        }
-                        Box {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(SevenColors.Surface2)
-                                    .border(1.dp, SevenColors.Hairline, RoundedCornerShape(10.dp))
-                                    .clickable { qualityExpanded = true }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(settings.quality, fontFamily = DmMonoFont, fontSize = 12.sp, color = SevenColors.Paper)
-                                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = SevenColors.Muted, modifier = Modifier.size(16.dp))
-                            }
-                            DropdownMenu(
-                                expanded = qualityExpanded,
-                                onDismissRequest = { qualityExpanded = false },
-                                containerColor = SevenColors.PopoverBg
-                            ) {
-                                listOf("Auto", "1080p", "720p", "480p", "360p").forEach { q ->
-                                    DropdownMenuItem(
-                                        text = { Text(q, fontFamily = DmMonoFont, color = SevenColors.Paper) },
-                                        onClick = {
-                                            onUpdateSettings { it.copy(quality = q) }
-                                            qualityExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = SevenColors.Paper, modifier = Modifier.size(18.dp))
                     }
-                    SettingsToggleRow(
-                        title = "Title page trailer",
-                        subtitle = "Autoplay muted official trailer on detail screens",
-                        checked = settings.heroTrailer,
-                        onCheckedChange = { v -> onUpdateSettings { it.copy(heroTrailer = v) } }
-                    )
-                    SettingsToggleRow(
-                        title = "Skip intros",
-                        subtitle = "Automatically jump past opening title sequences",
-                        checked = settings.autoSkipIntro,
-                        onCheckedChange = { v -> onUpdateSettings { it.copy(autoSkipIntro = v) } }
-                    )
                 }
 
-                SettingsSection("APPEARANCE") {
-                    SettingsToggleRow(
-                        title = "Continue watching",
-                        subtitle = "Show your in-progress titles rail on Home",
-                        checked = settings.showContinueWatching,
-                        onCheckedChange = { v -> onUpdateSettings { it.copy(showContinueWatching = v) } }
-                    )
-                }
-
-                SettingsSection("PRIVACY") {
-                    SettingsToggleRow(
-                        title = "Watch history",
-                        subtitle = "Remember playback progress locally",
-                        checked = settings.watchHistory,
-                        onCheckedChange = { v -> onUpdateSettings { it.copy(watchHistory = v) } }
-                    )
-                    SettingsToggleRow(
-                        title = "Recent searches",
-                        subtitle = "Keep your recent search chips in the search modal",
-                        checked = settings.recentSearches,
-                        onCheckedChange = { v -> onUpdateSettings { it.copy(recentSearches = v) } }
-                    )
-                }
-
-                SettingsSection("CONNECTIONS") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Simkl", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.Paper)
-                            Text(
-                                text = if (settings.simklConnected) "Connected · Syncing My List & progress" else "Sync watchlist & watch history",
-                                fontFamily = ManropeFont,
-                                fontSize = 12.sp,
-                                color = if (settings.simklConnected) SevenColors.GoodGreen else SevenColors.Muted
-                            )
-                        }
-                        Box(
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SettingsCardSection("Playback", "Defaults for video playback and episodes.") {
+                        SettingsToggleRow(
+                            title = "Autoplay next episode",
+                            subtitle = "Automatically advance to the next episode when credits roll",
+                            checked = settings.autoNextEpisode,
+                            onCheckedChange = { v -> onUpdateSettings { it.copy(autoNextEpisode = v) } }
+                        )
+                        SettingsRowDivider()
+                        Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (settings.simklConnected) SevenColors.Surface2 else SevenColors.Paper)
-                                .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
-                                .clickable {
-                                    if (settings.simklConnected) {
-                                        onUpdateSettings { it.copy(simklConnected = false) }
-                                    } else {
-                                        onConnectSimkl()
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Quality", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.Paper)
+                                Text("Preferred streaming resolution", fontFamily = ManropeFont, fontSize = 12.5.sp, color = Color(0xFF8E8A91))
+                            }
+                            Box {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color(0x12FFFFFF))
+                                        .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
+                                        .clickable { qualityExpanded = true }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(settings.quality, fontFamily = ManropeFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = SevenColors.Paper)
+                                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = SevenColors.Muted, modifier = Modifier.size(16.dp))
+                                }
+                                DropdownMenu(
+                                    expanded = qualityExpanded,
+                                    onDismissRequest = { qualityExpanded = false },
+                                    containerColor = SevenColors.PopoverBg
+                                ) {
+                                    listOf("Auto", "1080p", "720p", "480p", "360p").forEach { q ->
+                                        DropdownMenuItem(
+                                            text = { Text(q, fontFamily = ManropeFont, color = SevenColors.Paper) },
+                                            onClick = {
+                                                onUpdateSettings { it.copy(quality = q) }
+                                                qualityExpanded = false
+                                            }
+                                        )
                                     }
                                 }
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = if (settings.simklConnected) "Disconnect" else "Connect",
-                                fontFamily = ManropeFont,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
-                                color = if (settings.simklConnected) SevenColors.Paper else SevenColors.OnPaper
-                            )
+                            }
                         }
+                        SettingsRowDivider()
+                        SettingsToggleRow(
+                            title = "Title page trailer",
+                            subtitle = "Autoplay muted official trailer on detail screens",
+                            checked = settings.heroTrailer,
+                            onCheckedChange = { v -> onUpdateSettings { it.copy(heroTrailer = v) } }
+                        )
+                        SettingsRowDivider()
+                        SettingsToggleRow(
+                            title = "Skip intros",
+                            subtitle = "Automatically jump past opening title sequences",
+                            checked = settings.autoSkipIntro,
+                            onCheckedChange = { v -> onUpdateSettings { it.copy(autoSkipIntro = v) } }
+                        )
                     }
-                }
 
-                SettingsSection("APP & DEVELOPERS") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("Grim for Android", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.Paper)
-                            Text("Native Kotlin + Jetpack Compose", fontFamily = ManropeFont, fontSize = 12.sp, color = SevenColors.Muted)
-                        }
-                        Box(
+                    SettingsCardSection("Appearance", "Home screen shelves and visibility.") {
+                        SettingsToggleRow(
+                            title = "Continue watching",
+                            subtitle = "Show your in-progress titles rail on Home",
+                            checked = settings.showContinueWatching,
+                            onCheckedChange = { v -> onUpdateSettings { it.copy(showContinueWatching = v) } }
+                        )
+                    }
+
+                    SettingsCardSection("Privacy", "Control what Grim stores on this device.") {
+                        SettingsToggleRow(
+                            title = "Watch history",
+                            subtitle = "Remember playback progress locally",
+                            checked = settings.watchHistory,
+                            onCheckedChange = { v -> onUpdateSettings { it.copy(watchHistory = v) } }
+                        )
+                        SettingsRowDivider()
+                        SettingsToggleRow(
+                            title = "Recent searches",
+                            subtitle = "Keep your recent search chips in the search modal",
+                            checked = settings.recentSearches,
+                            onCheckedChange = { v -> onUpdateSettings { it.copy(recentSearches = v) } }
+                        )
+                    }
+
+                    SettingsCardSection("Connections", "Sync your watchlist across devices.") {
+                        Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color(0x26B9F487))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Installed", fontFamily = DmMonoFont, fontSize = 10.5.sp, color = SevenColors.GoodGreen)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Simkl", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.Paper)
+                                Text(
+                                    text = if (settings.simklConnected) "Connected · Syncing My List & progress" else "Sync watchlist & watch history",
+                                    fontFamily = ManropeFont,
+                                    fontSize = 12.5.sp,
+                                    color = if (settings.simklConnected) SevenColors.GoodGreen else Color(0xFF8E8A91)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (settings.simklConnected) Color(0x0FFFFFFF) else SevenColors.Paper)
+                                    .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        if (settings.simklConnected) {
+                                            onUpdateSettings { it.copy(simklConnected = false) }
+                                        } else {
+                                            onConnectSimkl()
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 9.dp)
+                            ) {
+                                Text(
+                                    text = if (settings.simklConnected) "Disconnect" else "Connect",
+                                    fontFamily = ManropeFont,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = if (settings.simklConnected) SevenColors.Paper else SevenColors.OnPaper
+                                )
+                            }
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("VidRift embed", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.Paper)
-                            Text("Movies and TV in one iframe. Free, no API key.", fontFamily = ManropeFont, fontSize = 12.sp, color = SevenColors.Muted)
-                        }
-                        Text("vidrift.net", fontFamily = DmMonoFont, fontSize = 11.sp, color = SevenColors.Ink2)
-                    }
-                }
 
-                Spacer(Modifier.height(24.dp))
+                    SettingsCardSection("App & Player", "Native Android build powered by VidRift.") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Grim for Android", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.Paper)
+                                Text("Native Kotlin + Jetpack Compose", fontFamily = ManropeFont, fontSize = 12.5.sp, color = Color(0xFF8E8A91))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0x26B9F487))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text("Installed", fontFamily = DmMonoFont, fontSize = 10.5.sp, color = SevenColors.GoodGreen)
+                            }
+                        }
+                        SettingsRowDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("VidRift embed", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.Paper)
+                                Text("Movies and TV in one embedded player.", fontFamily = ManropeFont, fontSize = 12.5.sp, color = Color(0xFF8E8A91))
+                            }
+                            Text("vidrift.net", fontFamily = DmMonoFont, fontSize = 11.sp, color = SevenColors.Ink2)
+                        }
+                    }
+
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SettingsSection(
+private fun SettingsRowDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(Color(0x14FFFFFF))
+    )
+}
+
+@Composable
+private fun SettingsCardSection(
     title: String,
+    subtitle: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, fontFamily = DmMonoFont, fontSize = 11.sp, letterSpacing = 1.6.sp, color = SevenColors.Muted)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(SevenColors.Surface1)
-                .border(1.dp, SevenColors.Hairline, RoundedCornerShape(16.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            content = content
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0x06FFFFFF))
+            .border(1.dp, Color(0x17FFFFFF), RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Text(
+            text = title,
+            fontFamily = ManropeFont,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
+            color = SevenColors.Paper
         )
+        Text(
+            text = subtitle,
+            fontFamily = ManropeFont,
+            fontSize = 12.5.sp,
+            color = Color(0xFF8E8A91),
+            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+        )
+        SettingsRowDivider()
+        content()
     }
 }
 
@@ -702,15 +771,17 @@ private fun SettingsToggleRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.Paper)
-            Text(subtitle, fontFamily = ManropeFont, fontSize = 12.sp, color = SevenColors.Muted)
+            Text(subtitle, fontFamily = ManropeFont, fontSize = 12.5.sp, lineHeight = 18.sp, color = Color(0xFF8E8A91))
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         SevenToggleSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
@@ -731,10 +802,10 @@ fun SignInDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(SevenColors.DialogBg)
-                .border(1.dp, SevenColors.HairlineStrong, RoundedCornerShape(20.dp))
-                .padding(22.dp),
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF141416))
+                .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(18.dp))
+                .padding(horizontal = 22.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -749,18 +820,27 @@ fun SignInDialog(
                         else -> "Welcome back."
                     },
                     fontFamily = SpaceGroteskFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 24.sp,
-                    color = SevenColors.Paper
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 30.sp,
+                    letterSpacing = (-0.05).em,
+                    color = Color(0xFFF5F2F6)
                 )
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close",
-                    tint = SevenColors.Muted,
+                Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .clickable(onClick = onDismiss)
-                )
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x0DFFFFFF))
+                        .border(1.dp, Color(0x1AFFFFFF), CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = Color(0xFFB6B2B8),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
             if (simklPinMode) {
@@ -768,36 +848,37 @@ fun SignInDialog(
                     text = "Enter this code at simkl.com/pin to link your watchlist with no password.",
                     fontFamily = ManropeFont,
                     fontSize = 13.sp,
-                    color = SevenColors.Ink2
+                    lineHeight = 20.sp,
+                    color = Color(0xFF8D888F)
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(SevenColors.Surface2)
-                        .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp))
-                        .padding(vertical = 18.dp),
+                        .background(Color(0x0AFFFFFF))
+                        .border(1.dp, Color(0x17FFFFFF), RoundedCornerShape(12.dp))
+                        .padding(vertical = 20.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "7M9K - Q4X2",
                         fontFamily = DmMonoFont,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 26.sp,
-                        letterSpacing = 3.sp,
+                        fontSize = 28.sp,
+                        letterSpacing = 0.2.em,
                         color = SevenColors.Paper
                     )
                 }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(46.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(SevenColors.Paper)
-                        .clickable(onClick = onSignInSimkl)
-                        .padding(vertical = 12.dp),
+                        .clickable(onClick = onSignInSimkl),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Approve & continue", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = SevenColors.OnPaper)
+                    Text("Approve & continue", fontFamily = ManropeFont, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = SevenColors.OnPaper)
                 }
                 Text(
                     text = "Back to email sign in",
@@ -814,16 +895,17 @@ fun SignInDialog(
                     else "Sign in to keep your watchlist synced across devices.",
                     fontFamily = ManropeFont,
                     fontSize = 13.sp,
-                    color = SevenColors.Ink2
+                    lineHeight = 20.sp,
+                    color = Color(0xFF8D888F)
                 )
 
                 val fieldColors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = SevenColors.Paper,
-                    unfocusedTextColor = SevenColors.Paper,
-                    focusedBorderColor = SevenColors.Paper,
-                    unfocusedBorderColor = SevenColors.HairlineStrong,
-                    focusedContainerColor = SevenColors.Surface2,
-                    unfocusedContainerColor = SevenColors.Surface2
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = SevenColors.Accent,
+                    unfocusedBorderColor = SevenColors.Hairline,
+                    focusedContainerColor = Color(0x14FFFFFF),
+                    unfocusedContainerColor = Color(0x0BFFFFFF)
                 )
 
                 if (isSignUp) {
@@ -832,6 +914,7 @@ fun SignInDialog(
                         onValueChange = { name = it },
                         label = { Text("Name", color = SevenColors.Muted) },
                         singleLine = true,
+                        shape = RoundedCornerShape(8.dp),
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -841,6 +924,7 @@ fun SignInDialog(
                     onValueChange = { email = it },
                     label = { Text("Email", color = SevenColors.Muted) },
                     singleLine = true,
+                    shape = RoundedCornerShape(8.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -850,6 +934,7 @@ fun SignInDialog(
                     label = { Text("Password", color = SevenColors.Muted) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(8.dp),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -858,17 +943,17 @@ fun SignInDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(46.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (valid) SevenColors.Paper else SevenColors.Surface2)
-                        .clickable(enabled = valid) { onSignInEmail(name, email) }
-                        .padding(vertical = 13.dp),
+                        .background(if (valid) SevenColors.Paper else Color(0x14FFFFFF))
+                        .clickable(enabled = valid) { onSignInEmail(name, email) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = if (isSignUp) "Create account" else "Continue with email",
                         fontFamily = ManropeFont,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
                         color = if (valid) SevenColors.OnPaper else SevenColors.Ink3
                     )
                 }
@@ -876,17 +961,17 @@ fun SignInDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .height(44.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(SevenColors.SecondaryBtnBg)
                         .border(1.dp, SevenColors.SecondaryBtnBorder, RoundedCornerShape(999.dp))
-                        .clickable { simklPinMode = true }
-                        .padding(vertical = 12.dp),
+                        .clickable { simklPinMode = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Continue with Simkl — no password",
                         fontFamily = ManropeFont,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
                         color = SevenColors.Paper
                     )
@@ -896,7 +981,7 @@ fun SignInDialog(
                     text = if (isSignUp) "Already have an account? Sign in" else "New to Grim? Create an account",
                     fontFamily = ManropeFont,
                     fontSize = 12.5.sp,
-                    color = SevenColors.Ink2,
+                    color = Color(0xFF8D888F),
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .clickable { isSignUp = !isSignUp }
@@ -921,7 +1006,8 @@ fun SaveToListSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = SevenColors.SheetBg,
+        containerColor = SevenColors.PopoverBg,
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = SevenColors.HairlineStrong) }
     ) {
         Column(
@@ -931,8 +1017,10 @@ fun SaveToListSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("SAVE TO LIST", fontFamily = DmMonoFont, fontSize = 11.sp, letterSpacing = 1.6.sp, color = SevenColors.Muted)
-            Text(item.title, fontFamily = SpaceGroteskFont, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = SevenColors.Paper)
+            Text("SAVE TO LIST", fontFamily = DmMonoFont, fontSize = 11.sp, letterSpacing = 0.16.em, color = SevenColors.Ink3)
+            Text(item.title, fontFamily = SpaceGroteskFont, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = (-0.02).em, color = SevenColors.Paper)
+
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SevenColors.Hairline))
 
             SaveListCheckboxRow("My List", inDefaultWatchlist, onToggleDefault)
             customLists.forEach { list ->
@@ -942,6 +1030,8 @@ fun SaveToListSheet(
                     onClick = { onToggleCustomList(list.id) }
                 )
             }
+
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SevenColors.Hairline))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -953,25 +1043,28 @@ fun SaveToListSheet(
                     onValueChange = { if (it.length <= 40) newName = it },
                     placeholder = { Text("New list name...", color = SevenColors.Ink3) },
                     singleLine = true,
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.weight(1f),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = SevenColors.Paper,
                         unfocusedTextColor = SevenColors.Paper,
-                        focusedBorderColor = SevenColors.Paper,
-                        unfocusedBorderColor = SevenColors.Hairline
+                        focusedBorderColor = SevenColors.Accent,
+                        unfocusedBorderColor = SevenColors.HairlineStrong
                     )
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(SevenColors.Paper)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (newName.trim().isNotEmpty()) SevenColors.Accent else Color(0x26E8E6E1))
                         .clickable(enabled = newName.trim().isNotEmpty()) {
                             onCreateListWithItem(newName)
                             newName = ""
                         }
-                        .padding(horizontal = 14.dp, vertical = 14.dp)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("Add", fontFamily = ManropeFont, fontWeight = FontWeight.SemiBold, color = SevenColors.OnPaper)
+                    Text("Add", fontFamily = SpaceGroteskFont, fontWeight = FontWeight.SemiBold, color = SevenColors.OnPaper)
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -984,19 +1077,36 @@ private fun SaveListCheckboxRow(name: String, checked: Boolean, onClick: () -> U
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(SevenColors.Surface2)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(name, fontFamily = ManropeFont, fontSize = 14.sp, color = SevenColors.Paper)
-        Icon(
-            imageVector = if (checked) Icons.Rounded.CheckCircle else Icons.Outlined.Circle,
-            contentDescription = null,
-            tint = if (checked) SevenColors.Paper else SevenColors.Muted,
-            modifier = Modifier.size(20.dp)
+        // .save-menu-box: 18dp x 18dp, 5dp radius
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(if (checked) SevenColors.Accent else Color.Transparent)
+                .border(1.dp, if (checked) SevenColors.Accent else SevenColors.HairlineStrong, RoundedCornerShape(5.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (checked) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = Color(0xFF101010),
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+        }
+        Text(
+            text = name,
+            fontFamily = SpaceGroteskFont,
+            fontWeight = FontWeight.Medium,
+            fontSize = 15.sp,
+            color = if (checked) SevenColors.Paper else SevenColors.Ink2
         )
     }
 }

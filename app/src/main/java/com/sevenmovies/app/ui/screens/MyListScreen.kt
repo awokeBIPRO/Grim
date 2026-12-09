@@ -22,17 +22,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.sevenmovies.app.data.CustomList
 import com.sevenmovies.app.data.MediaItem
 import com.sevenmovies.app.ui.components.MediaPosterCard
 import com.sevenmovies.app.ui.theme.DmMonoFont
 import com.sevenmovies.app.ui.theme.ManropeFont
+import com.sevenmovies.app.ui.theme.PageGlowWash
 import com.sevenmovies.app.ui.theme.SevenColors
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
 
@@ -68,44 +69,30 @@ fun MyListScreen(
             .fillMaxSize()
             .background(SevenColors.Bg)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0x2E3A2A48), Color.Transparent)
-                    )
-                )
+        PageGlowWash(
+            primaryColor = Color(0xFF3A2A48),
+            secondaryColor = Color(0xFF283A4E),
+            height = 300.dp
         )
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 76.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 84.dp, bottom = 120.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             item(span = { GridItemSpan(3) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(
-                        text = activeCustomList?.name ?: "My List",
-                        fontFamily = SpaceGroteskFont,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 28.sp,
-                        letterSpacing = (-1.0).sp,
-                        color = SevenColors.Paper
-                    )
-
-                    // List Switcher (.list-switcher)
+                    // Underline-style editorial list switcher matching .list-switcher / .list-tab
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.Bottom
                     ) {
-                        ListSwitcherTab(
+                        EditorialListTab(
                             label = "My List",
                             count = watchlistKeys.size,
                             selected = selectedListId == "default",
@@ -115,7 +102,7 @@ fun MyListScreen(
                             }
                         )
                         customLists.forEach { list ->
-                            ListSwitcherTab(
+                            EditorialListTab(
                                 label = list.name,
                                 count = list.itemKeys.size,
                                 selected = selectedListId == list.id,
@@ -127,29 +114,26 @@ fun MyListScreen(
                         }
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(SevenColors.SecondaryBtnBg)
-                                .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
+                                .padding(bottom = 10.dp)
                                 .clickable {
                                     newListName = ""
                                     showCreateDialog = true
-                                }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = null,
-                                tint = SevenColors.Paper,
-                                modifier = Modifier.size(15.dp)
+                                tint = SevenColors.Ink3,
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "New list",
-                                fontFamily = ManropeFont,
+                                fontFamily = SpaceGroteskFont,
                                 fontWeight = FontWeight.Medium,
-                                fontSize = 12.5.sp,
-                                color = SevenColors.Paper
+                                fontSize = 14.sp,
+                                color = SevenColors.Ink3
                             )
                         }
                     }
@@ -160,13 +144,13 @@ fun MyListScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(SevenColors.Surface2)
+                                .background(Color(0x08FFFFFF))
                                 .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -175,14 +159,15 @@ fun MyListScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Share,
                                         contentDescription = null,
-                                        tint = if (activeCustomList.isShared) SevenColors.GoodGreen else SevenColors.Paper,
-                                        modifier = Modifier.size(16.dp)
+                                        tint = if (activeCustomList.isShared) SevenColors.GoodGreen else SevenColors.Ink2,
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = if (activeCustomList.isShared) "Shared" else "Share",
                                         fontFamily = ManropeFont,
+                                        fontWeight = FontWeight.Medium,
                                         fontSize = 12.5.sp,
-                                        color = if (activeCustomList.isShared) SevenColors.GoodGreen else SevenColors.Paper
+                                        color = if (activeCustomList.isShared) SevenColors.GoodGreen else SevenColors.Ink2
                                     )
                                 }
                                 Row(
@@ -196,14 +181,15 @@ fun MyListScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
                                         contentDescription = null,
-                                        tint = SevenColors.Paper,
-                                        modifier = Modifier.size(16.dp)
+                                        tint = SevenColors.Ink2,
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = "Rename",
                                         fontFamily = ManropeFont,
+                                        fontWeight = FontWeight.Medium,
                                         fontSize = 12.5.sp,
-                                        color = SevenColors.Paper
+                                        color = SevenColors.Ink2
                                     )
                                 }
                             }
@@ -217,23 +203,24 @@ fun MyListScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = null,
-                                        tint = SevenColors.BadRed,
-                                        modifier = Modifier.size(16.dp)
+                                        tint = Color(0xFFFF9B8F),
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = "Delete",
                                         fontFamily = ManropeFont,
+                                        fontWeight = FontWeight.Medium,
                                         fontSize = 12.5.sp,
-                                        color = SevenColors.BadRed
+                                        color = Color(0xFFFF9B8F)
                                     )
                                 }
                             } else {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(
                                         text = "Delete list",
                                         fontFamily = ManropeFont,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp,
+                                        fontSize = 12.5.sp,
                                         color = SevenColors.BadRed,
                                         modifier = Modifier.clickable {
                                             confirmDelete = false
@@ -243,7 +230,7 @@ fun MyListScreen(
                                     Text(
                                         text = "Keep it",
                                         fontFamily = ManropeFont,
-                                        fontSize = 12.sp,
+                                        fontSize = 12.5.sp,
                                         color = SevenColors.Ink2,
                                         modifier = Modifier.clickable { confirmDelete = false }
                                     )
@@ -253,7 +240,7 @@ fun MyListScreen(
 
                         if (activeCustomList.isShared) {
                             Text(
-                                text = "Public link active: grim.app/list/${activeCustomList.id}",
+                                text = "Public link active · grim.app/list/${activeCustomList.id}",
                                 fontFamily = DmMonoFont,
                                 fontSize = 11.sp,
                                 color = SevenColors.GoodGreen
@@ -282,7 +269,8 @@ fun MyListScreen(
                             text = "Nothing saved here yet.",
                             fontFamily = SpaceGroteskFont,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 20.sp,
+                            fontSize = 22.sp,
+                            letterSpacing = (-0.04).em,
                             color = SevenColors.Paper
                         )
                         Text(
@@ -295,15 +283,17 @@ fun MyListScreen(
                         Spacer(Modifier.height(6.dp))
                         Box(
                             modifier = Modifier
+                                .height(42.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(SevenColors.Paper)
                                 .clickable(onClick = onExploreClick)
-                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                .padding(horizontal = 22.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Browse Discover",
                                 fontFamily = ManropeFont,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 color = SevenColors.OnPaper
                             )
@@ -327,8 +317,9 @@ fun MyListScreen(
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
             containerColor = SevenColors.DialogBg,
+            shape = RoundedCornerShape(18.dp),
             title = {
-                Text("New list", fontFamily = SpaceGroteskFont, color = SevenColors.Paper)
+                Text("New list", fontFamily = SpaceGroteskFont, fontWeight = FontWeight.Medium, color = SevenColors.Paper)
             },
             text = {
                 OutlinedTextField(
@@ -367,8 +358,9 @@ fun MyListScreen(
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
             containerColor = SevenColors.DialogBg,
+            shape = RoundedCornerShape(18.dp),
             title = {
-                Text("Rename list", fontFamily = SpaceGroteskFont, color = SevenColors.Paper)
+                Text("Rename list", fontFamily = SpaceGroteskFont, fontWeight = FontWeight.Medium, color = SevenColors.Paper)
             },
             text = {
                 OutlinedTextField(
@@ -404,38 +396,43 @@ fun MyListScreen(
 }
 
 @Composable
-private fun ListSwitcherTab(
+private fun EditorialListTab(
     label: String,
     count: Int,
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Row(
+    Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) SevenColors.Paper else SevenColors.Surface2)
-            .border(
-                1.dp,
-                if (selected) SevenColors.Paper else SevenColors.Hairline,
-                RoundedCornerShape(999.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            .width(IntrinsicSize.Max)
+            .clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            text = label,
-            fontFamily = ManropeFont,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.5.sp,
-            color = if (selected) SevenColors.OnPaper else SevenColors.Paper
-        )
-        Text(
-            text = count.toString(),
-            fontFamily = DmMonoFont,
-            fontSize = 11.sp,
-            color = if (selected) SevenColors.OnPaper.copy(alpha = 0.7f) else SevenColors.Muted
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                text = label,
+                fontFamily = SpaceGroteskFont,
+                fontWeight = FontWeight.Medium,
+                fontSize = 24.sp,
+                letterSpacing = (-0.045).em,
+                color = if (selected) SevenColors.Paper else SevenColors.Ink3
+            )
+            Text(
+                text = count.toString(),
+                fontFamily = DmMonoFont,
+                fontSize = 11.sp,
+                color = SevenColors.Ink3,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(if (selected) SevenColors.Accent else Color.Transparent)
         )
     }
 }

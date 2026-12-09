@@ -20,16 +20,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.sevenmovies.app.data.DiscoverFilters
 import com.sevenmovies.app.data.MediaItem
 import com.sevenmovies.app.ui.components.MediaPosterCard
 import com.sevenmovies.app.ui.theme.DmMonoFont
 import com.sevenmovies.app.ui.theme.ManropeFont
+import com.sevenmovies.app.ui.theme.PageGlowWash
 import com.sevenmovies.app.ui.theme.SevenColors
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
 
@@ -70,27 +71,22 @@ fun DiscoverScreen(
             .background(SevenColors.Bg)
     ) {
         // Ambient top glow (.page-glow)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(260.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0x33273B4F), Color.Transparent)
-                    )
-                )
+        PageGlowWash(
+            primaryColor = Color(0xFF273B4F),
+            secondaryColor = Color(0xFF342847),
+            height = 340.dp
         )
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 76.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 84.dp, bottom = 120.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             item(span = { GridItemSpan(3) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    // Header + Segmented Movies / TV shows toggle
+                    // Header + Segmented Movies / TV shows toggle (.dz-type)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -100,23 +96,25 @@ fun DiscoverScreen(
                             text = "Discover",
                             fontFamily = SpaceGroteskFont,
                             fontWeight = FontWeight.Medium,
-                            fontSize = 28.sp,
-                            letterSpacing = (-1.0).sp,
+                            fontSize = 30.sp,
+                            letterSpacing = (-0.075).em,
                             color = SevenColors.Paper
                         )
 
-                        // Segmented control
                         Row(
                             modifier = Modifier
+                                .height(40.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(SevenColors.Surface2)
+                                .background(Color(0x0AFFFFFF))
                                 .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
-                                .padding(3.dp)
+                                .padding(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf("movie" to "Movies", "tv" to "TV shows").forEach { (type, label) ->
                                 val selected = filters.mediaType == type
                                 Box(
                                     modifier = Modifier
+                                        .height(32.dp)
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(if (selected) SevenColors.Paper else Color.Transparent)
                                         .clickable {
@@ -124,13 +122,14 @@ fun DiscoverScreen(
                                                 it.copy(mediaType = type, genre = "All", length = "Any length")
                                             }
                                         }
-                                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = label,
                                         fontFamily = ManropeFont,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
                                         color = if (selected) SevenColors.OnPaper else SevenColors.Ink2
                                     )
                                 }
@@ -138,7 +137,7 @@ fun DiscoverScreen(
                         }
                     }
 
-                    // Horizontal filter pill row (.dz-filters)
+                    // Horizontal filter pill row (.dz-filters, 40dp height)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -182,69 +181,79 @@ fun DiscoverScreen(
                         )
                     }
 
-                    // Action bar (.dz-bar): title count + Reset + Pick one for me
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    // Hairline divider + Action bar (.dz-bar)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(SevenColors.Hairline)
+                        )
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${items.size} titles",
-                                fontFamily = DmMonoFont,
-                                fontSize = 11.5.sp,
-                                color = SevenColors.Muted
-                            )
-                            if (hasActiveFilters) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.clickable(onClick = onResetFilters)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.RestartAlt,
-                                        contentDescription = "Reset",
-                                        tint = SevenColors.Paper,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "Reset",
-                                        fontFamily = ManropeFont,
-                                        fontSize = 12.sp,
-                                        color = SevenColors.Paper
-                                    )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "${items.size} titles",
+                                    fontFamily = ManropeFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                    color = SevenColors.Ink3
+                                )
+                                if (hasActiveFilters) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.clickable(onClick = onResetFilters)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.RestartAlt,
+                                            contentDescription = "Reset",
+                                            tint = SevenColors.Paper,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Reset",
+                                            fontFamily = ManropeFont,
+                                            fontSize = 12.5.sp,
+                                            color = SevenColors.Paper
+                                        )
+                                    }
                                 }
                             }
-                        }
 
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(SevenColors.SecondaryBtnBg)
-                                .border(1.dp, SevenColors.SecondaryBtnBorder, RoundedCornerShape(999.dp))
-                                .clickable {
-                                    items.randomOrNull()?.let(onItemClick)
-                                }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Casino,
-                                contentDescription = null,
-                                tint = SevenColors.Paper,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "Pick one for me",
-                                fontFamily = ManropeFont,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 12.sp,
-                                color = SevenColors.Paper
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(Color(0x08FFFFFF))
+                                    .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        items.randomOrNull()?.let(onItemClick)
+                                    }
+                                    .padding(horizontal = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Casino,
+                                    contentDescription = null,
+                                    tint = SevenColors.Paper,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "Pick one for me",
+                                    fontFamily = ManropeFont,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.5.sp,
+                                    color = SevenColors.Ink2
+                                )
+                            }
                         }
                     }
                 }
@@ -261,7 +270,7 @@ fun DiscoverScreen(
         }
     }
 
-    // Bottom sheet for active filter popover (.dz-pop)
+    // Bottom sheet for active filter popover (.dz-pop, 22dp top corners)
     if (activeFilterSheet != null) {
         val kind = activeFilterSheet!!
         val options = when (kind) {
@@ -286,24 +295,25 @@ fun DiscoverScreen(
         ModalBottomSheet(
             onDismissRequest = { activeFilterSheet = null },
             containerColor = SevenColors.PopoverBg,
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
             dragHandle = { BottomSheetDefaults.DragHandle(color = SevenColors.HairlineStrong) }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = kind.uppercase(),
                     fontFamily = DmMonoFont,
                     fontSize = 11.sp,
-                    letterSpacing = 1.6.sp,
-                    color = SevenColors.Muted
+                    letterSpacing = 0.16.em,
+                    color = SevenColors.Ink3,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
 
-                // Multi-column chip flow
                 val chunked = options.chunked(2)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     chunked.forEach { row ->
@@ -316,11 +326,12 @@ fun DiscoverScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
+                                        .height(44.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isSel) SevenColors.Paper else SevenColors.Surface2)
+                                        .background(if (isSel) SevenColors.Paper else Color(0x0AFFFFFF))
                                         .border(
                                             1.dp,
-                                            if (isSel) SevenColors.Paper else SevenColors.Hairline,
+                                            if (isSel) Color.Transparent else SevenColors.Hairline,
                                             RoundedCornerShape(10.dp)
                                         )
                                         .clickable {
@@ -337,13 +348,14 @@ fun DiscoverScreen(
                                             }
                                             activeFilterSheet = null
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 11.dp)
+                                        .padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.CenterStart
                                 ) {
                                     Text(
                                         text = opt,
-                                        fontFamily = ManropeFont,
-                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                                        fontSize = 13.sp,
+                                        fontFamily = SpaceGroteskFont,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
                                         color = if (isSel) SevenColors.OnPaper else SevenColors.Paper,
                                         maxLines = 1
                                     )
@@ -367,29 +379,30 @@ private fun FilterPill(
 ) {
     Row(
         modifier = Modifier
+            .height(40.dp)
             .clip(RoundedCornerShape(999.dp))
-            .background(if (active) SevenColors.Paper else SevenColors.Surface2)
+            .background(if (active) SevenColors.Paper else Color(0x08FFFFFF))
             .border(
                 1.dp,
-                if (active) SevenColors.Paper else SevenColors.Hairline,
+                if (active) Color.Transparent else SevenColors.Hairline,
                 RoundedCornerShape(999.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(start = 15.dp, end = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = label,
             fontFamily = ManropeFont,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            fontSize = 12.5.sp,
-            color = if (active) SevenColors.OnPaper else SevenColors.Paper
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            color = if (active) SevenColors.OnPaper else SevenColors.Ink2
         )
         Icon(
             imageVector = Icons.Rounded.KeyboardArrowDown,
             contentDescription = null,
-            tint = if (active) SevenColors.OnPaper else SevenColors.Muted,
+            tint = if (active) SevenColors.OnPaper.copy(alpha = 0.7f) else SevenColors.Ink2.copy(alpha = 0.55f),
             modifier = Modifier.size(16.dp)
         )
     }

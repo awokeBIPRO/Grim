@@ -1,6 +1,7 @@
 package com.sevenmovies.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,8 +24,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,17 +31,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.sevenmovies.app.ui.theme.DmMonoFont
 import com.sevenmovies.app.ui.theme.ManropeFont
 import com.sevenmovies.app.ui.theme.SevenColors
+import com.sevenmovies.app.ui.theme.SevenEase
+import com.sevenmovies.app.ui.theme.SevenMotion
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
 import com.sevenmovies.app.viewmodel.MainTab
 
+/**
+ * Top-left Grim wordmark matching .mobile-brand:
+ * font: 700 20px/1 Space Grotesk; letter-spacing: -0.07em;
+ * text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 2px 14px rgba(0,0,0,.75)
+ */
 @Composable
 fun MobileTopOverlayBar(
     onBrandClick: () -> Unit,
@@ -52,22 +64,36 @@ fun MobileTopOverlayBar(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "Grim",
-            fontFamily = SpaceGroteskFont,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 21.sp,
-            letterSpacing = (-1.2).sp,
-            color = Color.White,
+            style = TextStyle(
+                fontFamily = SpaceGroteskFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 21.sp,
+                lineHeight = 21.sp,
+                letterSpacing = (-0.07).em,
+                color = Color.White,
+                shadow = Shadow(
+                    color = Color(0xBF000000),
+                    offset = Offset(0f, 2f),
+                    blurRadius = 14f
+                )
+            ),
             modifier = Modifier.clickable(onClick = onBrandClick)
         )
     }
 }
 
+/**
+ * Floating bottom pill matching .nav-pill on mobile:
+ * - 48dp height, dark glass fill rgba(8,17,24,0.95), subtle top highlight border rgba(255,255,255,0.22)
+ * - Actual sliding pill indicator (38dp tall) behind the 5 tab icons using SevenEase (280ms)
+ * - Exact 1dp x 20dp divider + Search & Settings buttons
+ */
 @Composable
 fun FloatingBottomNavPill(
     selectedTab: MainTab,
@@ -76,69 +102,100 @@ fun FloatingBottomNavPill(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tabs = listOf(
+        Triple(MainTab.HOME, Icons.Rounded.Home, Icons.Outlined.Home),
+        Triple(MainTab.MOVIES, Icons.Rounded.Movie, Icons.Outlined.Movie),
+        Triple(MainTab.TV, Icons.Rounded.LiveTv, Icons.Outlined.LiveTv),
+        Triple(MainTab.DISCOVER, Icons.Rounded.Explore, Icons.Outlined.Explore),
+        Triple(MainTab.MY_LIST, Icons.Rounded.Bookmark, Icons.Outlined.BookmarkBorder)
+    )
+    val selectedIndex = tabs.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0)
+    val tabWidth = 44.dp
+    val tabGap = 2.dp
+    val indicatorOffset by animateDpAsState(
+        targetValue = (tabWidth + tabGap) * selectedIndex,
+        animationSpec = tween(durationMillis = SevenMotion.IndicatorMs, easing = SevenEase),
+        label = "navPillIndicator"
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
             modifier = Modifier
+                .height(48.dp)
                 .shadow(
-                    elevation = 20.dp,
+                    elevation = 24.dp,
                     shape = RoundedCornerShape(999.dp),
                     ambientColor = Color.Black,
                     spotColor = Color.Black
                 )
                 .clip(RoundedCornerShape(999.dp))
                 .background(SevenColors.NavPillBg)
-                .border(1.dp, SevenColors.PillBorder, RoundedCornerShape(999.dp))
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0x38FFFFFF), // rgba(255,255,255,0.22) top highlight
+                            Color(0x1CFFFFFF)  // subtle lower edge
+                        )
+                    ),
+                    shape = RoundedCornerShape(999.dp)
+                )
+                .padding(horizontal = 5.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val tabs = listOf(
-                Triple(MainTab.HOME, Icons.Rounded.Home, Icons.Outlined.Home),
-                Triple(MainTab.MOVIES, Icons.Rounded.Movie, Icons.Outlined.Movie),
-                Triple(MainTab.TV, Icons.Rounded.LiveTv, Icons.Outlined.LiveTv),
-                Triple(MainTab.DISCOVER, Icons.Rounded.Explore, Icons.Outlined.Explore),
-                Triple(MainTab.MY_LIST, Icons.Rounded.Bookmark, Icons.Outlined.BookmarkBorder)
-            )
-
-            tabs.forEach { (tab, filledIcon, outlinedIcon) ->
-                val isSelected = tab == selectedTab
-                val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) SevenColors.Paper else Color.Transparent,
-                    animationSpec = tween(220),
-                    label = "tabBg"
-                )
-                val iconTint by animateColorAsState(
-                    targetValue = if (isSelected) SevenColors.OnPaper else SevenColors.Paper.copy(alpha = 0.78f),
-                    animationSpec = tween(220),
-                    label = "tabTint"
-                )
+            // Sliding indicator + 5 tab icons
+            Box(
+                modifier = Modifier.height(38.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                // Sliding paper pill behind active tab
                 Box(
                     modifier = Modifier
-                        .size(width = 44.dp, height = 38.dp)
+                        .offset(x = indicatorOffset)
+                        .size(width = tabWidth, height = 38.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(bgColor)
-                        .clickable { onSelectTab(tab) },
-                    contentAlignment = Alignment.Center
+                        .background(SevenColors.Paper)
+                )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(tabGap),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (isSelected) filledIcon else outlinedIcon,
-                        contentDescription = tab.label,
-                        tint = iconTint,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    tabs.forEach { (tab, filledIcon, outlinedIcon) ->
+                        val isSelected = tab == selectedTab
+                        val iconTint by animateColorAsState(
+                            targetValue = if (isSelected) SevenColors.OnPaper else Color(0xCCA7A4AA),
+                            animationSpec = tween(SevenMotion.FastMs, easing = SevenEase),
+                            label = "tabTint_${tab.name}"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(width = tabWidth, height = 38.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { onSelectTab(tab) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) filledIcon else outlinedIcon,
+                                contentDescription = tab.label,
+                                tint = iconTint,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
             }
 
-            // .nav-divider
+            // .nav-divider (1dp x 20dp)
             Box(
                 modifier = Modifier
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = 6.dp)
                     .width(1.dp)
                     .height(20.dp)
                     .background(Color(0x33FFFFFF))
@@ -147,7 +204,7 @@ fun FloatingBottomNavPill(
             // Search icon button
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onSearchClick),
                 contentAlignment = Alignment.Center
@@ -155,15 +212,15 @@ fun FloatingBottomNavPill(
                 Icon(
                     imageVector = Icons.Outlined.Search,
                     contentDescription = "Search",
-                    tint = SevenColors.Paper.copy(alpha = 0.85f),
-                    modifier = Modifier.size(20.dp)
+                    tint = SevenColors.Paper.copy(alpha = 0.86f),
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
             // Settings / Profile icon button
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onSettingsClick),
                 contentAlignment = Alignment.Center
@@ -171,14 +228,18 @@ fun FloatingBottomNavPill(
                 Icon(
                     imageVector = Icons.Outlined.Settings,
                     contentDescription = "Settings",
-                    tint = SevenColors.Paper.copy(alpha = 0.85f),
-                    modifier = Modifier.size(20.dp)
+                    tint = SevenColors.Paper.copy(alpha = 0.86f),
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
     }
 }
 
+/**
+ * Floating sub-page top bar matching .sn:
+ * top gradient scrim + 42dp circular back button (--glass + hairline border)
+ */
 @Composable
 fun SubPageTopBar(
     onBack: () -> Unit,
@@ -190,6 +251,11 @@ fun SubPageTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xD108080A), Color.Transparent)
+                )
+            )
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -204,7 +270,7 @@ fun SubPageTopBar(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(SevenColors.SecondaryBtnBg)
+                    .background(SevenColors.Glass)
                     .border(1.dp, SevenColors.SecondaryBtnBorder, CircleShape)
                     .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
@@ -223,9 +289,11 @@ fun SubPageTopBar(
                         text = title,
                         fontFamily = SpaceGroteskFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
+                        fontSize = 15.5.sp,
+                        letterSpacing = (-0.02).em,
                         color = SevenColors.Paper,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
@@ -233,7 +301,8 @@ fun SubPageTopBar(
                             fontFamily = DmMonoFont,
                             fontSize = 11.sp,
                             color = SevenColors.Muted,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -241,11 +310,15 @@ fun SubPageTopBar(
         }
 
         if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
             trailing()
         }
     }
 }
 
+/**
+ * Editorial footer matching website footer styling
+ */
 @Composable
 fun SevenFooter(
     onLinkClick: (String) -> Unit,
@@ -254,8 +327,8 @@ fun SevenFooter(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 36.dp, bottom = 110.dp, start = 20.dp, end = 20.dp)
-            .border(width = 0.dp, color = Color.Transparent),
+            .padding(top = 36.dp, bottom = 112.dp, start = 20.dp, end = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Box(
@@ -264,16 +337,16 @@ fun SevenFooter(
                 .height(1.dp)
                 .background(SevenColors.Hairline)
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .widthIn(min = 42.dp)
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .widthIn(min = 38.dp)
+                    .height(29.dp)
+                    .clip(RoundedCornerShape(9.dp))
                     .background(SevenColors.Paper),
                 contentAlignment = Alignment.Center
             ) {
@@ -281,35 +354,38 @@ fun SevenFooter(
                     text = "G",
                     fontFamily = SpaceGroteskFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = 18.sp,
+                    letterSpacing = (-0.04).em,
                     color = SevenColors.OnPaper
                 )
             }
             Text(
                 text = "GRIM",
                 fontFamily = SpaceGroteskFont,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 fontSize = 13.sp,
-                letterSpacing = 3.6.sp,
+                letterSpacing = 0.3.em,
                 color = SevenColors.Paper
             )
         }
         Text(
             text = "Grim does not host any media files on its own servers. All content is provided by non-affiliated third parties.",
             fontFamily = ManropeFont,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            color = SevenColors.FooterText
+            fontSize = 12.5.sp,
+            lineHeight = 20.sp,
+            color = SevenColors.FooterText,
+            textAlign = TextAlign.Center
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf("Official domains", "Terms", "Privacy", "DMCA").forEach { label ->
+            listOf("TERMS", "PRIVACY", "DMCA").forEach { label ->
                 Text(
                     text = label,
-                    fontFamily = ManropeFont,
-                    fontSize = 12.sp,
+                    fontFamily = DmMonoFont,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.04.em,
                     color = SevenColors.Ink3,
                     modifier = Modifier.clickable { onLinkClick(label) }
                 )
@@ -318,20 +394,51 @@ fun SevenFooter(
     }
 }
 
+/**
+ * Custom pill toggle switch matching .toggle-switch (46dp x 26dp, animated thumb with SevenEase).
+ */
 @Composable
 fun SevenToggleSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = SevenColors.OnPaper,
-            checkedTrackColor = SevenColors.Paper,
-            uncheckedThumbColor = SevenColors.Paper,
-            uncheckedTrackColor = SevenColors.Surface2,
-            uncheckedBorderColor = SevenColors.HairlineStrong
-        )
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) SevenColors.Paper else Color(0x24FFFFFF),
+        animationSpec = tween(SevenMotion.NavMs, easing = SevenEase),
+        label = "toggleTrack"
     )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) Color(0xFF0B0B0D) else Color(0xFFD8D5D0),
+        animationSpec = tween(SevenMotion.NavMs, easing = SevenEase),
+        label = "toggleThumbColor"
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 23.dp else 3.dp,
+        animationSpec = tween(SevenMotion.NavMs, easing = SevenEase),
+        label = "toggleThumbOffset"
+    )
+
+    Box(
+        modifier = modifier
+            .size(width = 46.dp, height = 26.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(trackColor)
+            .border(
+                width = 1.dp,
+                color = if (checked) Color.Transparent else Color(0x14FFFFFF),
+                shape = RoundedCornerShape(999.dp)
+            )
+            .clickable { onCheckedChange(!checked) },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(20.dp)
+                .shadow(2.dp, CircleShape)
+                .clip(CircleShape)
+                .background(thumbColor)
+        )
+    }
 }

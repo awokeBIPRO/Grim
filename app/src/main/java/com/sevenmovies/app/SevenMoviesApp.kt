@@ -1,6 +1,14 @@
 package com.sevenmovies.app
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +35,8 @@ import com.sevenmovies.app.ui.overlays.*
 import com.sevenmovies.app.ui.screens.*
 import com.sevenmovies.app.ui.theme.ManropeFont
 import com.sevenmovies.app.ui.theme.SevenColors
+import com.sevenmovies.app.ui.theme.SevenEase
+import com.sevenmovies.app.ui.theme.SevenMotion
 import com.sevenmovies.app.viewmodel.AppViewModel
 import com.sevenmovies.app.viewmodel.MainTab
 import java.net.URLDecoder
@@ -74,66 +84,91 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
         NavHost(
             navController = navController,
             startDestination = "main",
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = {
+                fadeIn(tween(SevenMotion.NavMs, easing = SevenEase)) +
+                    slideInHorizontally(tween(SevenMotion.NavMs, easing = SevenEase)) { it / 16 }
+            },
+            exitTransition = {
+                fadeOut(tween(SevenMotion.FastMs, easing = SevenEase))
+            },
+            popEnterTransition = {
+                fadeIn(tween(SevenMotion.NavMs, easing = SevenEase)) +
+                    slideInHorizontally(tween(SevenMotion.NavMs, easing = SevenEase)) { -it / 20 }
+            },
+            popExitTransition = {
+                fadeOut(tween(SevenMotion.FastMs, easing = SevenEase)) +
+                    slideOutHorizontally(tween(SevenMotion.FastMs, easing = SevenEase)) { it / 16 }
+            }
         ) {
             composable("main") {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    when (uiState.selectedTab) {
-                        MainTab.HOME, MainTab.MOVIES, MainTab.TV -> {
-                            CatalogFeedScreen(
-                                tab = uiState.selectedTab,
-                                bundle = viewModel.repository.bundle,
-                                uiState = uiState,
-                                onPlay = { item, s, e -> openWatch(item.mediaType, item.id, s, e) },
-                                onOpenDetail = { item -> openDetail(item.mediaType, item.id) },
-                                onWatchlistClick = { item -> viewModel.openSaveMenuOrToggle(item) },
-                                onRemoveContinue = { viewModel.removeContinueWatching(it) },
-                                onClearContinue = { viewModel.clearContinueWatching() },
-                                onOpenGenre = { mt, g -> openGenre(mt, g) },
-                                onFooterLink = { label -> viewModel.showToast("Grim · $label") }
-                            )
-                        }
-
-                        MainTab.DISCOVER -> {
-                            val filtered = remember(uiState.discoverFilters) {
-                                viewModel.repository.filterDiscover(uiState.discoverFilters)
+                    AnimatedContent(
+                        targetState = uiState.selectedTab,
+                        transitionSpec = {
+                            (fadeIn(tween(260, easing = SevenEase)) +
+                                slideInVertically(tween(SevenMotion.NavMs, easing = SevenEase)) { it / 32 })
+                                .togetherWith(fadeOut(tween(170, easing = SevenEase)))
+                        },
+                        label = "mainTabContent"
+                    ) { activeTab ->
+                        when (activeTab) {
+                            MainTab.HOME, MainTab.MOVIES, MainTab.TV -> {
+                                CatalogFeedScreen(
+                                    tab = activeTab,
+                                    bundle = viewModel.repository.bundle,
+                                    uiState = uiState,
+                                    onPlay = { item, s, e -> openWatch(item.mediaType, item.id, s, e) },
+                                    onOpenDetail = { item -> openDetail(item.mediaType, item.id) },
+                                    onWatchlistClick = { item -> viewModel.openSaveMenuOrToggle(item) },
+                                    onRemoveContinue = { viewModel.removeContinueWatching(it) },
+                                    onClearContinue = { viewModel.clearContinueWatching() },
+                                    onOpenGenre = { mt, g -> openGenre(mt, g) },
+                                    onFooterLink = { label -> viewModel.showToast("Grim · $label") }
+                                )
                             }
-                            DiscoverScreen(
-                                filters = uiState.discoverFilters,
-                                items = filtered,
-                                watchlistKeys = uiState.watchlistKeys,
-                                onUpdateFilters = { viewModel.updateDiscoverFilters(it) },
-                                onResetFilters = { viewModel.resetDiscoverFilters() },
-                                onItemClick = { item -> openDetail(item.mediaType, item.id) },
-                                onWatchlistClick = { item -> viewModel.openSaveMenuOrToggle(item) }
-                            )
-                        }
 
-                        MainTab.MY_LIST -> {
-                            MyListScreen(
-                                allItems = viewModel.repository.allItems,
-                                watchlistKeys = uiState.watchlistKeys,
-                                customLists = uiState.customLists,
-                                selectedListId = uiState.selectedListId,
-                                onSelectList = { viewModel.selectListTab(it) },
-                                onCreateList = { viewModel.createCustomList(it) },
-                                onRenameList = { id, name -> viewModel.renameCustomList(id, name) },
-                                onToggleShareList = { viewModel.toggleShareCustomList(it) },
-                                onDeleteList = { viewModel.deleteCustomList(it) },
-                                onItemClick = { item -> openDetail(item.mediaType, item.id) },
-                                onRemoveFromCurrentList = { item ->
-                                    if (uiState.selectedListId == "default") {
-                                        viewModel.toggleWatchlist(item)
-                                    } else {
-                                        viewModel.toggleItemInCustomList(uiState.selectedListId, item.key)
-                                    }
-                                },
-                                onExploreClick = { viewModel.selectTab(MainTab.DISCOVER) }
-                            )
+                            MainTab.DISCOVER -> {
+                                val filtered = remember(uiState.discoverFilters) {
+                                    viewModel.repository.filterDiscover(uiState.discoverFilters)
+                                }
+                                DiscoverScreen(
+                                    filters = uiState.discoverFilters,
+                                    items = filtered,
+                                    watchlistKeys = uiState.watchlistKeys,
+                                    onUpdateFilters = { viewModel.updateDiscoverFilters(it) },
+                                    onResetFilters = { viewModel.resetDiscoverFilters() },
+                                    onItemClick = { item -> openDetail(item.mediaType, item.id) },
+                                    onWatchlistClick = { item -> viewModel.openSaveMenuOrToggle(item) }
+                                )
+                            }
+
+                            MainTab.MY_LIST -> {
+                                MyListScreen(
+                                    allItems = viewModel.repository.allItems,
+                                    watchlistKeys = uiState.watchlistKeys,
+                                    customLists = uiState.customLists,
+                                    selectedListId = uiState.selectedListId,
+                                    onSelectList = { viewModel.selectListTab(it) },
+                                    onCreateList = { viewModel.createCustomList(it) },
+                                    onRenameList = { id, name -> viewModel.renameCustomList(id, name) },
+                                    onToggleShareList = { viewModel.toggleShareCustomList(it) },
+                                    onDeleteList = { viewModel.deleteCustomList(it) },
+                                    onItemClick = { item -> openDetail(item.mediaType, item.id) },
+                                    onRemoveFromCurrentList = { item ->
+                                        if (uiState.selectedListId == "default") {
+                                            viewModel.toggleWatchlist(item)
+                                        } else {
+                                            viewModel.toggleItemInCustomList(uiState.selectedListId, item.key)
+                                        }
+                                    },
+                                    onExploreClick = { viewModel.selectTab(MainTab.DISCOVER) }
+                                )
+                            }
                         }
                     }
 
-                    // Mobile Top Brand
+                    // Mobile Top Brand (Grim wordmark)
                     MobileTopOverlayBar(
                         onBrandClick = { viewModel.selectTab(MainTab.HOME) },
                         modifier = Modifier.align(Alignment.TopCenter)
@@ -230,9 +265,9 @@ fun SevenMoviesApp(viewModel: AppViewModel = viewModel()) {
                 }
                 val initialProgress = remember(mediaType, id, season, episode) {
                     if (mediaType == "tv" && season != null && episode != null) {
-                        uiState.episodeProgress["${id}_${season}_$episode"] ?: 0.08f
+                        uiState.episodeProgress["${id}_${season}_$episode"] ?: 0.05f
                     } else {
-                        uiState.continueWatching.firstOrNull { it.item.key == mediaItem.key }?.progress ?: 0.08f
+                        uiState.continueWatching.firstOrNull { it.item.key == mediaItem.key }?.progress ?: 0.05f
                     }
                 }
 

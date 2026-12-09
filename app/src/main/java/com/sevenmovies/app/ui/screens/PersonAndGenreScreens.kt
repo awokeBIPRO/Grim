@@ -19,10 +19,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.sevenmovies.app.data.MediaItem
@@ -32,8 +34,10 @@ import com.sevenmovies.app.ui.components.MediaPosterCard
 import com.sevenmovies.app.ui.components.SubPageTopBar
 import com.sevenmovies.app.ui.theme.DmMonoFont
 import com.sevenmovies.app.ui.theme.ManropeFont
+import com.sevenmovies.app.ui.theme.PageGlowWash
 import com.sevenmovies.app.ui.theme.SevenColors
 import com.sevenmovies.app.ui.theme.SpaceGroteskFont
+import com.sevenmovies.app.ui.theme.pressableScale
 
 @Composable
 fun PersonDetailScreen(
@@ -46,122 +50,132 @@ fun PersonDetailScreen(
     val series = remember(person) { person.credits.filter { it.mediaType == "tv" } }
     val knownFor = remember(person) { person.credits.sortedByDescending { it.rating }.take(6) }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(SevenColors.Bg)
     ) {
-        SubPageTopBar(onBack = onBack, title = person.name, subtitle = person.department)
+        PageGlowWash(
+            primaryColor = Color(0xFF33293E),
+            secondaryColor = Color(0xFF202D3A),
+            height = 280.dp
+        )
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 56.dp)
-        ) {
-            item(key = "pp_head") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.fillMaxSize()) {
+            SubPageTopBar(onBack = onBack, title = person.name, subtitle = person.department)
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 56.dp)
+            ) {
+                item(key = "pp_head") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(108.dp)
-                                .aspectRatio(2f / 3f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(SevenColors.Surface2)
-                                .border(1.dp, SevenColors.Hairline, RoundedCornerShape(14.dp)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            if (person.profile.isNotBlank()) {
-                                AsyncImage(
-                                    model = person.profile,
-                                    contentDescription = person.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
+                            // .pp-photo: 112dp wide, 3:4 aspect ratio on mobile
+                            Box(
+                                modifier = Modifier
+                                    .width(112.dp)
+                                    .aspectRatio(3f / 4f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SevenColors.Surface1)
+                                    .border(1.dp, SevenColors.Hairline, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (person.profile.isNotBlank()) {
+                                    AsyncImage(
+                                        model = person.profile,
+                                        contentDescription = person.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(
+                                        text = person.name.take(1).uppercase(),
+                                        fontFamily = SpaceGroteskFont,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 36.sp,
+                                        color = SevenColors.Ink3
+                                    )
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(
-                                    text = person.name.take(1).uppercase(),
+                                    text = person.name,
                                     fontFamily = SpaceGroteskFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 36.sp,
-                                    color = SevenColors.Ink3
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 30.sp,
+                                    lineHeight = 28.5.sp,
+                                    letterSpacing = (-0.075).em,
+                                    color = SevenColors.Paper
                                 )
+                                val facts = buildList {
+                                    if (person.birthday.isNotBlank()) add("Born ${person.birthday}")
+                                    if (person.birthplace.isNotBlank()) add(person.birthplace)
+                                }.joinToString(" · ")
+                                if (facts.isNotBlank()) {
+                                    Text(
+                                        text = facts,
+                                        fontFamily = ManropeFont,
+                                        fontSize = 13.sp,
+                                        lineHeight = 19.sp,
+                                        color = Color(0xFF8F8B93)
+                                    )
+                                }
                             }
                         }
 
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = person.name,
-                                fontFamily = SpaceGroteskFont,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 28.sp,
-                                lineHeight = 30.sp,
-                                letterSpacing = (-1.0).sp,
-                                color = SevenColors.Paper
-                            )
-                            val facts = buildList {
-                                if (person.birthday.isNotBlank()) add("Born ${person.birthday}")
-                                if (person.birthplace.isNotBlank()) add(person.birthplace)
-                            }.joinToString(" · ")
-                            if (facts.isNotBlank()) {
+                        if (person.biography.isNotBlank()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = facts,
-                                    fontFamily = DmMonoFont,
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp,
-                                    color = SevenColors.Muted
+                                    text = person.biography,
+                                    fontFamily = ManropeFont,
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 22.sp,
+                                    color = SevenColors.Ink2,
+                                    maxLines = if (bioExpanded) Int.MAX_VALUE else 4,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                            }
-                        }
-                    }
-
-                    if (person.biography.isNotBlank()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = person.biography,
-                                fontFamily = ManropeFont,
-                                fontSize = 13.5.sp,
-                                lineHeight = 21.sp,
-                                color = SevenColors.Ink2,
-                                maxLines = if (bioExpanded) Int.MAX_VALUE else 5,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (person.biography.length > 260) {
-                                Text(
-                                    text = if (bioExpanded) "Less" else "Read more",
-                                    fontFamily = DmMonoFont,
-                                    fontSize = 11.5.sp,
-                                    color = SevenColors.Paper,
-                                    modifier = Modifier.clickable { bioExpanded = !bioExpanded }
-                                )
+                                if (person.biography.length > 220) {
+                                    Text(
+                                        text = if (bioExpanded) "Less" else "Read more",
+                                        fontFamily = ManropeFont,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        color = SevenColors.Paper,
+                                        modifier = Modifier.clickable { bioExpanded = !bioExpanded }
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if (knownFor.isNotEmpty()) {
-                item(key = "pp_known") {
-                    CreditRailSection("Known for", knownFor, onCreditClick)
+                if (knownFor.isNotEmpty()) {
+                    item(key = "pp_known") {
+                        CreditRailSection("Known for", knownFor, onCreditClick)
+                    }
                 }
-            }
-            if (movies.isNotEmpty()) {
-                item(key = "pp_movies") {
-                    CreditRailSection("Movies", movies, onCreditClick)
+                if (movies.isNotEmpty()) {
+                    item(key = "pp_movies") {
+                        CreditRailSection("Movies", movies, onCreditClick)
+                    }
                 }
-            }
-            if (series.isNotEmpty()) {
-                item(key = "pp_series") {
-                    CreditRailSection("Series", series, onCreditClick)
+                if (series.isNotEmpty()) {
+                    item(key = "pp_series") {
+                        CreditRailSection("Series", series, onCreditClick)
+                    }
                 }
             }
         }
@@ -180,23 +194,31 @@ private fun CreditRailSection(
             .padding(top = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .height(1.dp)
+                .background(SevenColors.Hairline)
+        )
         Text(
             text = title,
             fontFamily = SpaceGroteskFont,
             fontWeight = FontWeight.Medium,
             fontSize = 20.sp,
+            letterSpacing = (-0.04).em,
             color = SevenColors.Paper,
             modifier = Modifier.padding(horizontal = 20.dp)
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(credits, key = { "${title}_${it.mediaType}_${it.id}" }) { credit ->
                 Column(
                     modifier = Modifier
                         .width(126.dp)
-                        .clickable { onCreditClick(credit.mediaType, credit.id) },
+                        .pressableScale(0.96f) { onCreditClick(credit.mediaType, credit.id) },
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     AsyncImage(
@@ -213,8 +235,8 @@ private fun CreditRailSection(
                     Text(
                         text = credit.title,
                         fontFamily = SpaceGroteskFont,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp,
                         color = SevenColors.Paper,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -226,7 +248,7 @@ private fun CreditRailSection(
                     Text(
                         text = meta,
                         fontFamily = DmMonoFont,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         color = SevenColors.Muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -256,87 +278,104 @@ fun GenreHubScreen(
         listOf("Action", "Adventure", "Comedy", "Drama", "Sci-Fi", "Horror", "Crime", "Family")
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(SevenColors.Bg)
     ) {
-        SubPageTopBar(
-            onBack = onBack,
-            title = heading,
-            subtitle = "Home › ${if (isTv) "TV Shows" else "Movies"} › $genreName"
+        PageGlowWash(
+            primaryColor = Color(0xFF283A4E),
+            secondaryColor = Color(0xFF3A2A48),
+            height = 280.dp
         )
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 56.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item(span = { GridItemSpan(3) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = heading,
-                        fontFamily = SpaceGroteskFont,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 30.sp,
-                        letterSpacing = (-1.1).sp,
-                        color = SevenColors.Paper
-                    )
-                    val firstTitle = items.firstOrNull()?.title ?: "top picks"
-                    val lastTitle = items.lastOrNull()?.title ?: "cult classics"
-                    Text(
-                        text = "Stream ${items.size} ${genreName.lowercase()} ${if (isTv) "TV shows" else "movies"} in HD, from $firstTitle to $lastTitle.",
-                        fontFamily = ManropeFont,
-                        fontSize = 13.5.sp,
-                        color = SevenColors.Ink2
+        Column(modifier = Modifier.fillMaxSize()) {
+            SubPageTopBar(
+                onBack = onBack,
+                title = heading,
+                subtitle = "HOME › ${if (isTv) "TV SHOWS" else "MOVIES"} › ${genreName.uppercase()}"
+            )
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 56.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                item(span = { GridItemSpan(3) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = heading,
+                            fontFamily = SpaceGroteskFont,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 30.sp,
+                            lineHeight = 28.5.sp,
+                            letterSpacing = (-0.075).em,
+                            color = SevenColors.Paper
+                        )
+                        val firstTitle = items.firstOrNull()?.title ?: "top picks"
+                        val lastTitle = items.lastOrNull()?.title ?: "cult classics"
+                        Text(
+                            text = "Stream ${items.size} ${genreName.lowercase()} ${if (isTv) "TV shows" else "movies"} in HD, from $firstTitle to $lastTitle.",
+                            fontFamily = ManropeFont,
+                            fontSize = 13.5.sp,
+                            lineHeight = 21.sp,
+                            color = SevenColors.Ink2
+                        )
+                    }
+                }
+
+                items(items, key = { "hub_${it.key}" }) { item ->
+                    MediaPosterCard(
+                        item = item,
+                        isSaved = item.key in watchlistKeys,
+                        onClick = { onItemClick(item) },
+                        onWatchlistClick = { onWatchlistClick(item) }
                     )
                 }
-            }
 
-            items(items, key = { "hub_${it.key}" }) { item ->
-                MediaPosterCard(
-                    item = item,
-                    isSaved = item.key in watchlistKeys,
-                    onClick = { onItemClick(item) },
-                    onWatchlistClick = { onWatchlistClick(item) }
-                )
-            }
-
-            item(span = { GridItemSpan(3) }) {
-                Column(
-                    modifier = Modifier.padding(top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = if (isTv) "MORE TV GENRES" else "MORE MOVIE GENRES",
-                        fontFamily = DmMonoFont,
-                        fontSize = 11.sp,
-                        letterSpacing = 1.6.sp,
-                        color = SevenColors.Muted
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                item(span = { GridItemSpan(3) }) {
+                    Column(
+                        modifier = Modifier.padding(top = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        moreGenres.filterNot { it.equals(genreName, ignoreCase = true) }.forEach { g ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(SevenColors.Surface2)
-                                    .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
-                                    .clickable { onSelectOtherGenre(mediaType, g) }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = g,
-                                    fontFamily = ManropeFont,
-                                    fontSize = 12.5.sp,
-                                    color = SevenColors.Paper
-                                )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(SevenColors.Hairline)
+                        )
+                        Text(
+                            text = if (isTv) "MORE TV GENRES" else "MORE MOVIE GENRES",
+                            fontFamily = DmMonoFont,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.16.em,
+                            color = SevenColors.Muted
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            moreGenres.filterNot { it.equals(genreName, ignoreCase = true) }.forEach { g ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(SevenColors.Surface1)
+                                        .border(1.dp, SevenColors.Hairline, RoundedCornerShape(999.dp))
+                                        .clickable { onSelectOtherGenre(mediaType, g) }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = g,
+                                        fontFamily = ManropeFont,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        color = SevenColors.Ink2
+                                    )
+                                }
                             }
                         }
                     }
